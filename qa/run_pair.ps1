@@ -11,7 +11,7 @@ $qa = $PSScriptRoot
 
 function Write-Config($dir, $role, $nick, $startAfter, $teleports, $port = 1234) {
     $cfg = [ordered]@{
-        server = "127.0.0.1"; port = $port; nickname = $nick
+        server = "127.0.0.1"; port = $port; nickname = $nick; storySync = $true
         playersDamageMultipler = 100; npcsDamageMultipler = 100
         toggleGameLogKey = "KEY_P"; toggleGameStatsKey = "KEY_O"
         startServerKey = "KEY_F1"; startConnectionKey = "KEY_F2"

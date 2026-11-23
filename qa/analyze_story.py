@@ -106,8 +106,11 @@ if c_tp:
 print("\n== story state at the end (GothicCoopStory.json)")
 hs, cs = load_story(host_dir), load_story(client_dir)
 if hs and cs:
+    # player-local globals that story sync does not share (StorySync.cpp)
+    local = lambda k: k in ("ZSTALKBUGFIX", "BELIARWEAPNEXTLVL", "BELIARNEXTDAMAGECHANCE", "BELIARWEAPCURRENTLVL") or k.startswith(("PLAYER_TALENT", "PLAYER_MOBSI"))
     diff = [(k, hs["ints"][k], cs["ints"].get(k)) for k in hs["ints"] if cs["ints"].get(k) != hs["ints"][k]]
-    print(f"script ints: {len(hs['ints'])}, differing {len(diff)}: {diff[:25]}")
+    shared = [d for d in diff if not local(d[0])]
+    print(f"script ints: {len(hs['ints'])}, differing {len(diff)} ({len(diff) - len(shared)} player-local); shared ones differing: {shared[:25]}")
     ht, ct = set(hs["told"]), set(cs["told"])
     print(f"told infos: host {len(ht)}, client {len(ct)}; only host {sorted(ht - ct)}; only client {sorted(ct - ht)}")
     print(f"log topics: host {[t[0] for t in hs['log']]}, client {[t[0] for t in cs['log']]}")

@@ -19,6 +19,10 @@ namespace GOTHIC_ENGINE {
 
     struct ProbeTalk { long long at; std::string npc; int choices; };
     static std::vector<ProbeTalk> ProbeTalks;
+    // "pokes": [[ms, "told", "DIA_X"], [ms, "int", "NAME", 5]]: a story change made by the bot, to
+    // test the client-to-host direction of story sync without a dialog
+    static std::vector<json> ProbePokes;
+    static size_t ProbeNextPoke = 0;
     static size_t ProbeNextTalk = 0;
     static bool ProbeTalkActive = false;
     static long long ProbeTalkStartMs = 0;
@@ -44,6 +48,11 @@ namespace GOTHIC_ENGINE {
         ProbeNearRadius = c.value("nearRadius", 0);
         ProbeDumpNpcs = c.value("dumpNpcs", false);
         ProbePauseDuringTalk = c.value("pauseDuringTalk", false);
+        if (c.contains("pokes")) {
+            for (auto& p : c["pokes"]) {
+                ProbePokes.push_back(p);
+            }
+        }
         if (c.contains("talks")) {
             for (auto& t : c["talks"]) {
                 ProbeTalks.push_back({ t[0].get<long long>(), t[1].get<std::string>(), t.size() > 2 ? t[2].get<int>() : 3 });
@@ -438,6 +447,35 @@ namespace GOTHIC_ENGINE {
 
         if (sessionStarted) {
             ProbeTalkLoop(elapsed);
+            while (ProbeNextPoke < ProbePokes.size() && elapsed >= ProbePokes[ProbeNextPoke][0].get<long long>()) {
+                auto& p = ProbePokes[ProbeNextPoke++];
+                auto kind = p[1].get<std::string>();
+                auto name = p[2].get<std::string>();
+                json j;
+                j["event"] = "poke";
+                j["kind"] = kind;
+                j["name"] = name;
+                if (kind == "told") {
+                    auto im = ogame->GetInfoManager();
+                    bool done = false;
+                    for (auto node = im ? im->infoList.next : NULL; node; node = node->next) {
+                        if (node->data && name == node->data->name.ToChar()) {
+                            node->data->told = TRUE;
+                            done = true;
+                        }
+                    }
+                    j["done"] = done;
+                }
+                else if (kind == "int") {
+                    auto sym = parser->GetSymbol(zSTRING(name.c_str()));
+                    j["done"] = sym != NULL;
+                    if (sym) {
+                        sym->single_intdata = p[3].get<int>();
+                        j["value"] = p[3].get<int>();
+                    }
+                }
+                AutoTestWrite(j);
+            }
         }
     }
 }
