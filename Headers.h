@@ -4,6 +4,7 @@
 // Automatically generated block
 #pragma region Includes
 #include <chrono>
+#include <set>
 #include "MappedPort.h"
 #include "KeyCodes.h"
 #include "Plugin.h"

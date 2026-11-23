@@ -28,6 +28,7 @@
 #include "MultiInstance.cpp"
 #include "AutoTest.cpp"
 #include "StoryProbe.cpp"
+#include "StorySync.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion

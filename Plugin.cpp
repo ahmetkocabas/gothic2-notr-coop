@@ -88,6 +88,8 @@ namespace GOTHIC_ENGINE {
         AutoTestMark("ChatAndStats");
         PacketProcessorLoop();
         AutoTestMark("PacketProcessorLoop");
+        StorySyncLoop();
+        AutoTestMark("StorySyncLoop");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
         ReviveFriendLoop();
@@ -263,6 +265,8 @@ namespace GOTHIC_ENGINE {
     }
 
     void LoadEnd() {
+        // a loaded game is the new common starting point; do not send its differences
+        StorySyncHaveBaseline = false;
         if (ServerThread || ClientThread) {
             Myself = new LocalNpc(player, MyselfId);
         }

@@ -1,7 +1,16 @@
 namespace GOTHIC_ENGINE {
+    void StorySyncApply(json& e);      // StorySync.cpp
+    void StorySyncOnPlayerJoined();    // StorySync.cpp
+
     void ProcessCoopPacket(json e, ENetEvent packet) {
         auto id = e["id"].get<std::string>();
         auto type = e["type"].get<int>();
+
+        // story changes are not about one NPC and must not be lost while sync is paused
+        if (type == SYNC_STORY) {
+            StorySyncApply(e);
+            return;
+        }
         auto npcToSync = SyncNpcs.count(id.c_str()) ? SyncNpcs[id.c_str()] : NULL;
 
         if (type == SYNC_PLAYER_NAME) {
@@ -63,6 +72,7 @@ namespace GOTHIC_ENGINE {
             ReadyToSendJsons.enqueue(j);
 
             addSyncedNpc(playerName);
+            StorySyncOnPlayerJoined();
 
             auto d = new PeerData();
             d->name = playerName;
