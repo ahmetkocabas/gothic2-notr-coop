@@ -103,7 +103,7 @@ digest of the shared state to detect drift (the 2174 ints + told flags + log fit
 
 ## 6. Smallest useful first step
 
-1. **Story snapshot sync:** after every host dialog (`OnInfoEnd`) diff globals, told flags and
+1. **Story snapshot sync (done, see 6b):** after every host dialog (`OnInfoEnd`) diff globals, told flags and
    the log, and send the diff; clients apply it. No items or XP yet. This alone makes quest
    progress and the log shared for dialog-driven quests.
 2. **Dialog mirroring:** send `EV_OUTPUT` lines from the host so the other player sees and hears
@@ -113,6 +113,33 @@ digest of the shared state to detect drift (the 2174 ints + told flags + log fit
 
 Each step gets a bot check in `qa/analyze_story.py`: after a host talk the two
 `GothicCoopStory.json` files must not differ in globals, told infos or log topics.
+
+## 6b. Step 1 done: story sync (`StorySync.cpp`, `"storySync": true`)
+
+Every second each copy diffs its script globals, told infos and quest log against what the
+others are known to have, and sends the changes as one `SYNC_STORY` packet (reliable channel,
+protocol version 61). The receiver writes them directly, without running scripts, and takes
+them into its baseline so nothing echoes. The server relays a client's changes to the other
+clients. When a player joins, the host sends its whole story state (about 2000 globals, told
+infos, log topics with entries). Loading a game takes the loaded state as the new baseline.
+
+Not shared on purpose (player-local, configurable with `"storySyncIgnore"`): `ZSTALKBUGFIX`,
+the Claw of Beliar globals, `PLAYER_TALENT*`, `PLAYER_MOBSI*`. Items, gold, XP, learned skills
+and NPC routines are not shared yet.
+
+Measured (`qa/run_story.ps1 -StorySync`, two copies on one PC, 2026-11-23):
+
+| Direction | What | Result |
+|---|---|---|
+| Join, host to client | 2017 globals, 6 told infos, log topic "The Eye of Innos" with its entry (from a host dialog before the join) | applied on the client |
+| Client to host | a told info and a quest global changed on the client | applied on the host |
+| Host to client while connected | a told info and a quest global changed on the host | applied on the client 2 ms after sending |
+| End of run | story state of both copies | identical (only the 2 player-local globals differ) |
+
+Not yet checked: a real dialog by a person on each side while connected (the bot's scripted
+talk does not open the option menu once a client is connected, on either side), how the
+journal shows a topic created by the sync, saving and loading with synced topics, items and XP
+rewards from those dialogs (stay with the talker).
 
 ## 7. Other findings
 

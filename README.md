@@ -28,8 +28,13 @@ License: **AGPL-3.0** (same as upstream).
   clients are applied on the host.
 - Time of day, reviving a downed friend (F4), items dropped and picked up.
 
-**Not shared:** quests, dialog choices, story progress, chests and doors, saves. These
-come from reading the source code, not from a full playthrough.
+**Story (new, opt-in):** with `"storySync": true` in `GothicCoopConfig.json` (every player),
+script globals, told dialog options and the quest log are shared both ways, and a joining
+player gets the host's story state. Tested by bots on one PC; see
+[docs/SHARED-STORY.md](docs/SHARED-STORY.md).
+
+**Not shared:** items and XP from dialogs (they stay with the talker), chests and doors,
+saves. These come from reading the source code, not from a full playthrough.
 
 ## Install (every player)
 
@@ -74,7 +79,7 @@ template is skipped; the build does not need it.
 
 ## Known issues
 
-- Story and quests are per player.
+- Without `"storySync": true` story and quests are per player.
 - A client's dialog with a host-driven NPC can get stuck; F2 (pause sync) may help (untested).
 - NPCs are shared only around the host (~45 m); stay together.
 
