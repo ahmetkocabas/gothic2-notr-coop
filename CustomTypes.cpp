@@ -28,6 +28,7 @@ namespace GOTHIC_ENGINE {
         DIALOG_START,    // shared dialogs (DialogShare.cpp)
         DIALOG_LINE,
         DIALOG_END,
+        DIALOG_CHOICES,
     };
 
     struct PlayerHit

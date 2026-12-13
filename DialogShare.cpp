@@ -1,19 +1,19 @@
 namespace GOTHIC_ENGINE {
-    // Shared dialogs: when one player talks to an NPC, the others can join and watch it.
+    // Shared dialogs: when one player talks to an NPC, the others can watch the same dialog.
     //
-    // The talker's copy sends DIALOG_START (which NPC), every spoken line (DIALOG_LINE: who speaks,
-    // which output unit) and DIALOG_END. The others get a chat message; with the join key (or
-    // automatically within a range) they are moved next to the NPC, held still, and every line is
-    // played on their copy of the speaker, with its sound and subtitle. Only the talker picks the
-    // options; the results reach everybody through story sync (StorySync.cpp).
+    // The talker's game sends DIALOG_START (NPC name and position, the talker's position), every
+    // line spoken by the NPC or by the talker (DIALOG_LINE: speaker name, subtitle text and sound
+    // file, looked up in the game's output-unit library), the option list whenever the menu is
+    // open (DIALOG_CHOICES) and DIALOG_END. A watcher draws the subtitles and the options on its
+    // own screen and plays the sound, wherever its copy of the NPC is. Joining (F6) moves the
+    // watcher next to the talker; the watcher can still move and look around. Only the talker
+    // picks; the results reach everybody through story sync (StorySync.cpp).
     //
-    // EXPERIMENTAL, off by default until a two-player test with people (bots cannot open dialogs
-    // while a client is connected). Config: "dialogJoin": "off" (default) | "key" | "auto";
-    // "dialogJoinKey": "KEY_F6";
-    // "dialogJoinRange": 4000 (cm, for "auto").
+    // Tested by people both ways (2026-12-13). Config: "dialogJoin": "key" (default) | "auto" | "off";
+    // "dialogJoinKey": "KEY_F6"; "dialogJoinRange": 4000 (cm, for "auto": watch without moving).
 
     static bool DialogConfigRead = false;
-    static std::string DialogJoinMode = "off";
+    static std::string DialogJoinMode = "key";
     static int DialogJoinKey = KEY_F6;
     static int DialogJoinRange = 4000;
 
@@ -21,10 +21,34 @@ namespace GOTHIC_ENGINE {
     static bool DialogOwnOpen = false;
     static oCNpc* DialogOwnNpc = NULL;
     static void* DialogLastMsg = NULL;
+    static std::string DialogLastChoices;
+    static bool DialogResendPending = false;
+    static long long DialogResendAtMs = 0;
 
     // watcher side
-    struct RemoteDialog { std::string talker; std::string npc; bool active; bool joined; };
-    static RemoteDialog DialogRemote = { "", "", false, false };
+    struct RemoteDialog {
+        bool active = false;
+        bool joined = false;
+        bool watching = false;
+        std::string talker;
+        std::string npcName;
+        zVEC3 npcPos;
+        zVEC3 talkerPos;
+        std::string lineSpeaker;
+        std::string lineText;
+        long long lineUntilMs = 0;
+        std::vector<std::string> choices;
+    };
+    static RemoteDialog DialogRemote;
+    static std::vector<zCSoundFX*> DialogSounds;
+    static int DialogSoundHandle = -1;   // the line playing now; stopped when the talker moves on
+
+    static void DialogStopLine() {
+        if (DialogSoundHandle >= 0 && zsound) {
+            zsound->StopSound(DialogSoundHandle);
+        }
+        DialogSoundHandle = -1;
+    }
 
     static void DialogTestLog(json j) {
         if (AutoTestEnabled) {
@@ -34,32 +58,22 @@ namespace GOTHIC_ENGINE {
 
     static void DialogReadConfig() {
         DialogConfigRead = true;
-        DialogJoinMode = CoopConfig.value("dialogJoin", std::string("off"));
+        DialogJoinMode = CoopConfig.value("dialogJoin", std::string("key"));
         DialogJoinRange = CoopConfig.value("dialogJoinRange", 4000);
         if (CoopConfig.contains("dialogJoinKey")) {
             DialogJoinKey = ReadConfigKey("dialogJoinKey", "KEY_F6");
         }
     }
 
-    static std::string DialogNpcName(oCNpc* npc) {
-        if (!npc) {
-            return "";
-        }
-        if (npc == player) {
-            return "PLAYER";
-        }
-        if (NpcToUniqueNameList.count(npc)) {
-            return std::string(NpcToUniqueNameList[npc].ToChar());
-        }
-        return "";
+    static json DialogVec(const zVEC3& v) {
+        return json::array({ (int)v[0], (int)v[1], (int)v[2] });
     }
 
-    static oCNpc* DialogFindNpc(const std::string& uniqueName) {
-        auto key = string(uniqueName.c_str());
-        if (UniqueNameToNpcList.count(key)) {
-            return UniqueNameToNpcList[key];
+    static zVEC3 DialogVecFrom(const json& j) {
+        if (!j.is_array() || j.size() < 3) {
+            return zVEC3(0, 0, 0);
         }
-        return NULL;
+        return zVEC3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>());
     }
 
     static void DialogSend(json j) {
@@ -67,17 +81,64 @@ namespace GOTHIC_ENGINE {
         ReadyToSendJsons.enqueue(j);
     }
 
+    // Subtitle text and sound file of an output unit, e.g. "DIA_Lothar_Hallo_01_00".
+    static void DialogLookupOU(const std::string& ou, std::string& text, std::string& wav) {
+        text.clear();
+        wav.clear();
+        auto csMan = ogame ? ogame->GetCutsceneManager() : NULL;
+        if (!csMan) {
+            return;
+        }
+        zSTRING name(ou.c_str());
+        int index = csMan->LibValidateOU(name);
+        if (index < 0) {
+            return;
+        }
+        auto block = csMan->LibGet(index);
+        if (!block || block->GetNumOfChilds() < 1) {
+            return;
+        }
+        auto atomic = dynamic_cast<zCCSAtomicBlock*>(block->GetChild(0));
+        auto msg = atomic ? dynamic_cast<oCMsgConversation*>(atomic->command) : NULL;
+        if (msg) {
+            text = msg->text.ToChar();
+            wav = msg->name.ToChar();
+        }
+    }
+
+    static void DialogSendStart() {
+        json j;
+        j["type"] = DIALOG_START;
+        j["npc"] = std::string(DialogOwnNpc->GetName(0).ToChar());
+        j["npcPos"] = DialogVec(DialogOwnNpc->GetPositionWorld());
+        j["talkerPos"] = DialogVec(player->GetPositionWorld());
+        j["talker"] = std::string(MyNickname.ToChar());
+        DialogSend(j);
+        json t = j;
+        t["event"] = "dialog_start_sent";
+        DialogTestLog(t);
+    }
+
     // Called from the oCNpc::EV_Output hook (Hooks.cpp) for every line the engine plays.
     void DialogOnOutput(oCNpc* speaker, oCMsgConversation* msg) {
         if (!DialogOwnOpen || !msg || msg == DialogLastMsg || (!ServerThread && !ClientThread)) {
             return;
         }
+        // only the dialog itself: the NPC we talk to and our own hero, not ambient talk nearby
+        if (speaker != player && speaker != DialogOwnNpc) {
+            return;
+        }
         DialogLastMsg = msg;   // EV_Output runs every frame until the line is done: send it once
+        std::string ou = msg->name.ToChar();
+        std::string text, wav;
+        DialogLookupOU(ou, text, wav);
+
         json j;
         j["type"] = DIALOG_LINE;
-        j["speaker"] = DialogNpcName(speaker);
-        j["name"] = std::string(msg->name.ToChar());
-        j["text"] = std::string(msg->text.ToChar());
+        j["ou"] = ou;
+        j["speaker"] = speaker == player ? std::string(MyNickname.ToChar()) : std::string(speaker->GetName(0).ToChar());
+        j["text"] = text;
+        j["wav"] = wav;
         DialogSend(j);
 
         json t = j;
@@ -85,38 +146,97 @@ namespace GOTHIC_ENGINE {
         DialogTestLog(t);
     }
 
+    // The options the talker sees right now, in menu order.
+    static std::vector<std::string> DialogCurrentChoices() {
+        std::vector<std::string> items;
+        auto& infoMan = oCInformationManager::GetInformationManager();
+        if (!infoMan.IsWaitingForSelection) {
+            return items;
+        }
+        if (infoMan.Mode == oCInformationManager::INFO_MGR_MODE_CHOICE && infoMan.Info) {
+            for (auto node = infoMan.Info->listChoices.next; node; node = node->next) {
+                if (node->data) {
+                    items.push_back(node->data->Text.ToChar());
+                }
+            }
+            return items;
+        }
+        auto im = ogame->GetInfoManager();
+        if (!im || !DialogOwnNpc) {
+            return items;
+        }
+        int count = im->GetInfoCountUnimportant(player, DialogOwnNpc);
+        for (int i = 0; i < count; i++) {
+            auto info = im->GetInfoUnimportant(player, DialogOwnNpc, i);
+            if (info) {
+                items.push_back(info->pd.description.ToChar());
+            }
+        }
+        return items;
+    }
+
+    // Host: a player joined while a dialog may be running; tell it after it is set up.
+    void DialogOnPlayerJoined() {
+        DialogResendPending = true;
+        DialogResendAtMs = CurrentMs + 1500;
+    }
+
+    static void DialogStopSounds() {
+        DialogStopLine();
+        for (auto sfx : DialogSounds) {
+            if (sfx) {
+                sfx->Release();
+            }
+        }
+        DialogSounds.clear();
+    }
+
     static void DialogJoin() {
-        auto npc = DialogFindNpc(DialogRemote.npc);
+        // next to the talker (its position comes from the talker's game; our copy of the NPC may
+        // not be loaded here yet), facing the NPC
+        auto key = string(DialogRemote.talker.c_str());
+        zVEC3 target = DialogRemote.talkerPos;
+        for (auto& pn : PlayerNpcs) {
+            if (pn.second == key && pn.first) {
+                target = pn.first->GetPositionWorld();
+            }
+        }
+        zVEC3 side = DialogRemote.talkerPos - DialogRemote.npcPos;
+        float len = side.LengthApprox();
+        side = len > 1.f ? side * (150.f / len) : zVEC3(150.f, 0, 0);
+        player->SetCollDet(FALSE);
+        player->SetPositionWorld(zVEC3(target[0] + side[2], target[1] + 50.f, target[2] - side[0]));
+        player->SetCollDet(TRUE);
+        player->SetHeadingAtWorld(DialogRemote.npcPos - player->GetPositionWorld());
+        DialogRemote.joined = true;
+        DialogRemote.watching = true;
+
         json t;
         t["event"] = "dialog_joined";
-        t["npc"] = DialogRemote.npc;
-        t["found"] = npc != NULL;
-        if (npc) {
-            auto p = npc->GetPositionWorld();
-            auto me = player->GetPositionWorld();
-            auto dir = me - p;
-            float len = dir.LengthApprox();
-            if (len > 1.f) {
-                dir = dir * (200.f / len);    // stay on our side of the NPC, 2 m away
-            }
-            else {
-                dir = zVEC3(200.f, 0, 0);
-            }
-            player->SetCollDet(FALSE);
-            player->SetPositionWorld(zVEC3(p[0] + dir[0], p[1] + 50.f, p[2] + dir[2]));
-            player->SetCollDet(TRUE);
-            player->SetHeadingAtWorld(npc->GetPositionWorld() - player->GetPositionWorld());
-            player->SetMovLock(TRUE);
-        }
-        DialogRemote.joined = true;
+        t["npc"] = DialogRemote.npcName;
+        t["at"] = DialogVec(player->GetPositionWorld());
         DialogTestLog(t);
     }
 
-    static void DialogLeave() {
-        if (DialogRemote.joined && player) {
-            player->SetMovLock(FALSE);
+    static void DialogDrawOverlay() {
+        auto font = screen->GetFontName();
+        screen->SetFont(zSTRING("Font_Old_10_White_Hi.TGA"));
+        int y = 6200;
+        if (CurrentMs < DialogRemote.lineUntilMs && !DialogRemote.lineText.empty()) {
+            screen->SetFontColor(GFX_GOLD);
+            screen->PrintCX(y, zSTRING(DialogRemote.lineSpeaker.c_str()));
+            screen->SetFontColor(GFX_WHITE);
+            screen->PrintCX(y + 250, zSTRING(DialogRemote.lineText.c_str()));
         }
-        DialogRemote = { "", "", false, false };
+        else if (!DialogRemote.choices.empty()) {
+            screen->SetFontColor(GFX_GOLD);
+            screen->PrintCX(y - 250 * (int)DialogRemote.choices.size(), zSTRING((DialogRemote.talker + " chooses:").c_str()));
+            screen->SetFontColor(GFX_WHITE);
+            for (size_t i = 0; i < DialogRemote.choices.size(); i++) {
+                screen->PrintCX(y - 250 * ((int)DialogRemote.choices.size() - 1 - (int)i), zSTRING(DialogRemote.choices[i].c_str()));
+            }
+        }
+        screen->SetFont(font);
     }
 
     void DialogShareLoop() {
@@ -127,22 +247,16 @@ namespace GOTHIC_ENGINE {
             return;
         }
 
-        // talker side: tell the others when our dialog opens and closes
+        // talker side: our own dialog opening, changing options, closing
         auto& infoMan = oCInformationManager::GetInformationManager();
-        bool open = !infoMan.HasFinished() && infoMan.Npc && infoMan.Npc != player;
+        // the partner is the information manager's NPC; if that is our own hero, the hero's talk partner
+        oCNpc* partner = infoMan.Npc && infoMan.Npc != player ? infoMan.Npc : player->talkOther;
+        bool open = !infoMan.HasFinished() && partner && partner != player;
         if (open && !DialogOwnOpen) {
-            auto name = DialogNpcName(infoMan.Npc);
-            if (!name.empty()) {
-                DialogOwnOpen = true;
-                DialogOwnNpc = infoMan.Npc;
-                json j;
-                j["type"] = DIALOG_START;
-                j["npc"] = name;
-                DialogSend(j);
-                json t = j;
-                t["event"] = "dialog_start_sent";
-                DialogTestLog(t);
-            }
+            DialogOwnOpen = true;
+            DialogOwnNpc = partner;
+            DialogLastChoices.clear();
+            DialogSendStart();
         }
         else if (!open && DialogOwnOpen) {
             DialogOwnOpen = false;
@@ -155,20 +269,43 @@ namespace GOTHIC_ENGINE {
             t["event"] = "dialog_end_sent";
             DialogTestLog(t);
         }
-
-        // watcher side: join on the key, or automatically when close enough
-        if (DialogRemote.active && !DialogRemote.joined && !open) {
-            bool join = DialogJoinMode == "key" && zinput->KeyToggled(DialogJoinKey);
-            if (DialogJoinMode == "auto") {
-                auto npc = DialogFindNpc(DialogRemote.npc);
-                join = npc && (npc->GetPositionWorld() - player->GetPositionWorld()).LengthApprox() < DialogJoinRange;
+        if (DialogOwnOpen) {
+            if (DialogResendPending && CurrentMs >= DialogResendAtMs) {
+                DialogResendPending = false;
+                DialogSendStart();
+                DialogLastChoices.clear();
             }
-            if (join) {
-                DialogJoin();
+            auto choices = DialogCurrentChoices();
+            std::string joined;
+            for (auto& c : choices) {
+                joined += c + "\n";
+            }
+            if (joined != DialogLastChoices) {
+                DialogLastChoices = joined;
+                json j;
+                j["type"] = DIALOG_CHOICES;
+                j["items"] = choices;
+                DialogSend(j);
+                json t = j;
+                t["event"] = "dialog_choices_sent";
+                DialogTestLog(t);
             }
         }
-        if (DialogRemote.joined) {
-            player->SetMovLock(TRUE);   // keep still while watching
+        else if (DialogResendPending) {
+            DialogResendPending = false;
+        }
+
+        // watcher side
+        if (DialogRemote.active && !DialogRemote.joined && !open) {
+            if (DialogJoinMode == "key" && zinput->KeyToggled(DialogJoinKey)) {
+                DialogJoin();
+            }
+            if (DialogJoinMode == "auto") {
+                DialogRemote.watching = (DialogRemote.npcPos - player->GetPositionWorld()).LengthApprox() < DialogJoinRange;
+            }
+        }
+        if (DialogRemote.active && DialogRemote.watching && !open) {
+            DialogDrawOverlay();
         }
     }
 
@@ -189,51 +326,68 @@ namespace GOTHIC_ENGINE {
         }
         auto type = e["type"].get<int>();
         auto from = e.value("id", std::string(""));
+        json t;
+        t["from"] = from;
 
         if (type == DIALOG_START) {
-            DialogRemote = { from, e.value("npc", std::string("")), true, false };
-            if (DialogJoinMode == "key") {
-                ChatLog(string::Combine("%s is talking to %s. Press the join key (F6) to watch.",
-                    string(from.c_str()), string(DialogRemote.npc.c_str())));
+            bool wasJoined = DialogRemote.active && DialogRemote.joined && DialogRemote.talker == from;
+            DialogRemote = RemoteDialog();
+            DialogRemote.active = true;
+            DialogRemote.joined = wasJoined;
+            DialogRemote.watching = wasJoined;
+            DialogRemote.talker = from;
+            DialogRemote.npcName = e.value("npc", std::string(""));
+            DialogRemote.npcPos = DialogVecFrom(e.value("npcPos", json::array()));
+            DialogRemote.talkerPos = DialogVecFrom(e.value("talkerPos", json::array()));
+            auto talkerName = e.value("talker", from);
+            if (DialogJoinMode == "key" && !wasJoined) {
+                ChatLog(string::Combine("%s is talking to %s. Press F6 to watch.",
+                    string(talkerName.c_str()), string(DialogRemote.npcName.c_str())));
             }
-            json t;
             t["event"] = "dialog_start_received";
-            t["from"] = from;
-            t["npc"] = DialogRemote.npc;
-            DialogTestLog(t);
+            t["npc"] = DialogRemote.npcName;
         }
         else if (type == DIALOG_END) {
-            json t;
             t["event"] = "dialog_end_received";
             t["joined"] = DialogRemote.joined;
-            DialogTestLog(t);
-            DialogLeave();
+            DialogRemote = RemoteDialog();
+            DialogStopSounds();
+        }
+        else if (type == DIALOG_CHOICES) {
+            // the menu opens after the last line: if the talker skipped it, stop it here too
+            if (!e.value("items", json::array()).empty()) {
+                DialogStopLine();
+            }
+            DialogRemote.choices.clear();
+            for (auto& c : e.value("items", json::array())) {
+                DialogRemote.choices.push_back(c.get<std::string>());
+            }
+            t["event"] = "dialog_choices_received";
+            t["count"] = (int)DialogRemote.choices.size();
         }
         else if (type == DIALOG_LINE) {
-            json t;
+            auto text = e.value("text", std::string(""));
+            DialogRemote.lineSpeaker = e.value("speaker", std::string(""));
+            DialogRemote.lineText = text;
+            // shown until the next line; long lines stay longer, capped
+            DialogRemote.lineUntilMs = CurrentMs + (std::min)(9000, 1500 + 60 * (int)text.size());
+            DialogRemote.choices.clear();
             t["event"] = "dialog_line_received";
-            t["name"] = e.value("name", std::string(""));
-            t["joined"] = DialogRemote.joined;
-            if (DialogRemote.joined) {
-                // the talker's own lines are spoken by its body here; NPC lines by our copy of the NPC
-                auto speakerName = e.value("speaker", std::string(""));
-                oCNpc* speaker = NULL;
-                if (speakerName == "PLAYER") {
-                    auto key = string(from.c_str());
-                    speaker = PlayerNameToNpc.count(key) ? PlayerNameToNpc[key] : NULL;
-                }
-                else {
-                    speaker = DialogFindNpc(speakerName);
-                }
-                t["speakerFound"] = speaker != NULL;
-                if (speaker) {
-                    auto msg = new oCMsgConversation(oCMsgConversation::EV_OUTPUT, zSTRING(e.value("name", std::string("")).c_str()));
-                    msg->target = player;
-                    speaker->GetEM()->OnMessage(msg, speaker);
+            t["ou"] = e.value("ou", std::string(""));
+            t["hasText"] = !text.empty();
+            t["watching"] = DialogRemote.watching;
+            auto wav = e.value("wav", std::string(""));
+            // a new line means the talker finished or skipped the last one: never play two at once
+            DialogStopLine();
+            if (DialogRemote.watching && !wav.empty() && zsound) {
+                auto sfx = zsound->LoadSoundFX(zSTRING(wav.c_str()));
+                if (sfx) {
+                    DialogSoundHandle = zsound->PlaySound(sfx, 0);
+                    DialogSounds.push_back(sfx);
                     t["played"] = true;
                 }
             }
-            DialogTestLog(t);
         }
+        DialogTestLog(t);
     }
 }

@@ -2,6 +2,7 @@ namespace GOTHIC_ENGINE {
     void StorySyncApply(json& e);      // StorySync.cpp
     void StorySyncOnPlayerJoined();    // StorySync.cpp
     void DialogShareApply(json& e);    // DialogShare.cpp
+    void DialogOnPlayerJoined();       // DialogShare.cpp
 
     void ProcessCoopPacket(json e, ENetEvent packet) {
         auto id = e["id"].get<std::string>();
@@ -12,7 +13,7 @@ namespace GOTHIC_ENGINE {
             StorySyncApply(e);
             return;
         }
-        if (type == DIALOG_START || type == DIALOG_LINE || type == DIALOG_END) {
+        if (type == DIALOG_START || type == DIALOG_LINE || type == DIALOG_END || type == DIALOG_CHOICES) {
             DialogShareApply(e);
             return;
         }
@@ -78,6 +79,7 @@ namespace GOTHIC_ENGINE {
 
             addSyncedNpc(playerName);
             StorySyncOnPlayerJoined();
+            DialogOnPlayerJoined();
 
             auto d = new PeerData();
             d->name = playerName;
