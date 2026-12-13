@@ -103,6 +103,7 @@ namespace GOTHIC_ENGINE {
         AutoTestMark("PacketProcessorLoop");
         StorySyncLoop();
         DialogShareLoop();
+        DevMenuLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
