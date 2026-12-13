@@ -37,7 +37,7 @@ two-client test bot. License: **AGPL-3.0** (same as upstream).
 **Rewards:** XP and items received during a dialog are given to every player (`"rewardMode"`,
 see Settings).
 
-**Not shared:** chests and doors, NPC-against-NPC deaths, saves.
+**Not shared:** chests and doors, saves.
 
 ## Install (every player)
 
@@ -74,6 +74,8 @@ see Settings).
 | `spawnInsertRange`, `spawnRemoveRange` | `4500`, `5000` | cm around the local hero in which the engine keeps NPCs; the host can only share NPCs its game has loaded |
 | `dialogJoin` | `"key"` | `"key"` (watch another player's dialog with `dialogJoinKey`, default F6: subtitles, options and sound on your screen, you are moved next to the talker) or `"auto"` (shown without moving to players within `dialogJoinRange`, default 4000 cm) |
 | `spawnAroundPlayers` | `false` | Host: keep NPCs alive around every player, not only around the host (players can split up; tested by bots: live NPCs at 75 to 250 m from the host, host 180-440 fps) |
+| `syncNpcDeaths` | `true` | An NPC that died on the host to another NPC (or another player) dies on the clients too (the client gets no XP for it) |
+| `removeOrphanNpcs` | `true` | Client: monsters of a group that only the client has (it reached the area first) are removed once the host covers the area, so their deaths cannot get out of step |
 | `rewardMode` | `"all"` | XP and items a player gets during a dialog (quest rewards): `"all"` every player gets the same, `"split"` items stay with the talker and the XP is divided between the players, `"off"` nothing is shared. Items bought in a trade are never shared |
 | `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana; places can be set with `devLocations` |
 
@@ -120,8 +122,6 @@ is skipped; the build does not need it.
 
 - Stay within 45 m of the host unless the host turns on `spawnAroundPlayers` (or raises the spawn
   ranges, see "NPC range").
-- If a client reaches an area before the host, its own copies of the NPCs there do not match
-  the host's: monsters killed on the host can stay alive on the client.
 - Saves are per player; a host loading an older save does not rewind the clients.
 
 Code and documentation in this repo were written with the help of an AI assistant (Claude);

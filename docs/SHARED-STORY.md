@@ -204,6 +204,29 @@ to each other player, and `CheckRemoveNpc` keeps NPCs that are near any player. 
 |---|---|---|---|
 | `spawnAroundPlayers`, 45 m ranges | synced and animated at every stop (3/3, 2/2, 12-14, 15/15) | 184-445 | 0-3 |
 
+## 6f. World state: NPC identity and deaths (measured)
+
+NPCs are matched between copies by a unique name: object name, first routine waypoint and a
+counter. Measured on one PC (`qa/analyze_identity.py`): over 1000 samples of the same NPC on both
+copies carried the same name; only groups of one kind at one spawn point (sheep, bloodflies)
+sometimes swap counters, which is harmless because positions come from the host. The real
+problems were:
+
+1. **Deaths not caused by a player did not reach the clients.** `RemoteNpc::UpdateHp` set a host
+   NPC that dropped to 0 hit points to 1 on the client unless this client's player had killed it,
+   so monsters killed by Cavalorn stayed alive on the client. Now the client NPC dies
+   (`DoDie` with itself as the killer, so the client gets no experience). `"syncNpcDeaths"`.
+2. **Extra copies.** A client that reaches an area first spawns its own monsters there; some have
+   no counterpart on the host (5 against 2 goblins in a human test) and are never driven by the
+   host. Once the host covers the area (it is near, or `spawnAroundPlayers` is on), group NPCs the
+   host has not driven for 6 s are removed on the client; named NPCs are never touched.
+   `"removeOrphanNpcs"`.
+
+Bot tests (`qa/run_world.ps1`: the client goes to Cavalorn first, the host arrives later): with
+the host killing the goblins on arrival, both client goblins died through the host's report
+(2 of 2); with two extra goblins spawned on the client before the host came, both were removed
+and both copies ended with the same two goblins.
+
 ## 7. Other findings
 
 - `RemoteNpc` allocates a new `zVEC3` for every position packet and never frees the old one
