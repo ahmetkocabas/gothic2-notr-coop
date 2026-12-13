@@ -473,6 +473,19 @@ namespace GOTHIC_ENGINE {
                     }
                     j["done"] = done;
                 }
+                else if (kind == "save" || kind == "load") {
+                    // the game's own save/load (the coop hooks see it like a menu save/load)
+                    int slot = p[3].get<int>();
+                    j["slot"] = slot;
+                    if (kind == "save") {
+                        ogame->WriteSavegame(slot, TRUE);
+                    }
+                    else {
+                        ogame->LoadSavegame(slot, TRUE);
+                    }
+                    j["done"] = true;
+                    j["me"] = AutoTestPos(player);
+                }
                 else if (kind == "chestTake" || kind == "doorToggle" || kind == "unlock") {
                     j["world"] = WorldPokeForTest(kind);
                 }
