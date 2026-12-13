@@ -31,6 +31,9 @@ namespace GOTHIC_ENGINE {
         DIALOG_CHOICES,
         SYNC_REWARD,     // dialog/quest rewards (RewardShare.cpp)
         WORLD_MOB,       // chests and doors (WorldShare.cpp)
+        COOP_SAVE,       // shared saves (SaveShare.cpp)
+        COOP_LOAD,
+        STORY_RESYNC,
     };
 
     struct PlayerHit

@@ -5,6 +5,7 @@ namespace GOTHIC_ENGINE {
     void DialogOnPlayerJoined();       // DialogShare.cpp
     void RewardShareApply(json& e);    // RewardShare.cpp
     void WorldShareApply(json& e);     // WorldShare.cpp
+    void SaveShareApply(json& e);      // SaveShare.cpp
 
     void ProcessCoopPacket(json e, ENetEvent packet) {
         auto id = e["id"].get<std::string>();
@@ -13,6 +14,10 @@ namespace GOTHIC_ENGINE {
         // story changes are not about one NPC and must not be lost while sync is paused
         if (type == SYNC_STORY) {
             StorySyncApply(e);
+            return;
+        }
+        if (type == COOP_SAVE || type == COOP_LOAD || type == STORY_RESYNC) {
+            SaveShareApply(e);
             return;
         }
         if (type == WORLD_MOB) {

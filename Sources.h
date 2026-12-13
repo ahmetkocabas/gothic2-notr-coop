@@ -34,6 +34,7 @@
 #include "RewardShare.cpp"
 #include "SpawnShare.cpp"
 #include "WorldShare.cpp"
+#include "SaveShare.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion
