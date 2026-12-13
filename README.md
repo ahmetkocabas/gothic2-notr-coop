@@ -37,7 +37,9 @@ two-client test bot. License: **AGPL-3.0** (same as upstream).
 **Rewards:** XP and items received during a dialog are given to every player (`"rewardMode"`,
 see Settings).
 
-**Not shared:** chests and doors, saves.
+**World:** chest contents, locks and doors are shared (`"worldSync"`).
+
+**Not shared:** saves.
 
 ## Install (every player)
 
@@ -76,6 +78,7 @@ see Settings).
 | `spawnAroundPlayers` | `false` | Host: keep NPCs alive around every player, not only around the host (players can split up; tested by bots: live NPCs at 75 to 250 m from the host, host 180-440 fps) |
 | `syncNpcDeaths` | `true` | An NPC that died on the host to another NPC (or another player) dies on the clients too (the client gets no XP for it) |
 | `removeOrphanNpcs` | `true` | Client: monsters of a group that only the client has (it reached the area first) are removed once the host covers the area, so their deaths cannot get out of step |
+| `worldSync` | `true` | Chests (contents, lock) and doors (open/closed, lock) are shared: what one player takes from a chest is gone for everybody |
 | `rewardMode` | `"all"` | XP and items a player gets during a dialog (quest rewards): `"all"` every player gets the same, `"split"` items stay with the talker and the XP is divided between the players, `"off"` nothing is shared. Items bought in a trade are never shared |
 | `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana; places can be set with `devLocations` |
 

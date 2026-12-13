@@ -227,6 +227,20 @@ the host killing the goblins on arrival, both client goblins died through the ho
 (2 of 2); with two extra goblins spawned on the client before the host came, both were removed
 and both copies ended with the same two goblins.
 
+## 6g. Chests and doors (`WorldShare.cpp`, `"worldSync"`)
+
+Chests (`oCMobContainer`) and doors (`oCMobDoor`) are static world objects: both copies index
+them with `SearchVobListByClass` (159 chests and 190 doors in NEWWORLD) and identify them by
+kind and position rounded to 20 cm. Every second each copy compares the chests and doors within
+15 m of its hero (door state, `locked`, chest `containList`) with its baseline and sends changes
+as `WORLD_MOB`; the receiver sets the state (`SendStateChange`, so the door swings), the lock and
+the chest contents (removing and creating items), wherever the object is. Protocol 65.
+
+Bot test (`qa/run_world.ps1 -Mobs`, both players next to a chest at the city market): the host
+took a mana potion, opened a door and unlocked the chest; the client saw the chest with one kind
+fewer, the door open and the chest unlocked. The client then took the bolts and closed the door;
+the host saw both. Not tested by people yet (real lock picking, a chest opened by both at once).
+
 ## 7. Other findings
 
 - `RemoteNpc` allocates a new `zVEC3` for every position packet and never frees the old one
