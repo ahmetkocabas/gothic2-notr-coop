@@ -1,14 +1,14 @@
 # Gothic II: Night of the Raven — co-op (GothicCoop, revived)
 
-Play Gothic II: Night of the Raven together: players see each other, fight the same
-NPCs and monsters, and share hit points and dropped items. Each player keeps their own
-story and quest log.
+Play Gothic II: Night of the Raven together: players see each other, fight the same NPCs
+and monsters, share hit points and dropped items, and (with story sync) share quest
+progress, told dialog options and the quest log.
 
 This is a maintained copy of **[GothicCoop](https://github.com/Gothic-Workshop/GothicCoop)**,
 a [Union](https://steamcommunity.com/sharedfiles/filedetails/?id=2787458679) plugin written by
 **Colder** and published by Gothic-Workshop. All credit for the mod itself goes to them.
-This repo adds build fixes, a crash fix, and an automated two-client test bot.
-License: **AGPL-3.0** (same as upstream).
+This repo adds build and crash fixes, story sync, configurable NPC ranges and an automated
+two-client test bot. License: **AGPL-3.0** (same as upstream).
 
 > Türkçe açıklama aşağıda.
 
@@ -18,53 +18,86 @@ License: **AGPL-3.0** (same as upstream).
 |---|---|
 | Game version | Steam "Gothic II: Gold Classic", `Gothic2.exe` 2.6 (fix) |
 | Union | 1.0m (Steam Workshop) |
-| Tested | Automated: two game clients on one PC, 3 passes of 21 checks plus a failing negative control. By hand: two clients on one PC, positions matched within 2 m both ways, a shared fight (sheep HP and position in sync). |
-| Not tested yet | Two PCs over the internet or a VPN; client dialogs with NPCs; changing worlds. |
+| Tested by bots | Two game clients on one PC: 3 passes of 21 checks (connection, positions both ways, teleports, far-away NPC handling) plus a failing negative control; story sync both ways and on join; NPC range at 45, 200 and 400 m. See [docs/TESTING.md](docs/TESTING.md). |
+| Tested by people | Two clients on one PC: positions within 2 m both ways, a shared fight in sync, client and host dialogs with Xardas, story sync both ways (a told option disappears for the other player). |
+| Not tested yet | Two PCs over the internet or a VPN; joining another player's dialog (off by default); changing worlds; long sessions. |
 
 ## What is shared
 
 - Players: position, heading, animations, weapons and armor, hit points, talents, spells.
-- NPCs and monsters near the host: the host runs them, clients mirror them. Hits from
-  clients are applied on the host.
-- Time of day, reviving a downed friend (F4), items dropped and picked up.
+- NPCs and monsters: the host runs them, clients mirror them; hits from clients are applied
+  on the host. NPCs near **any** player are shared, as far as the host's game has them loaded
+  (see "NPC range").
+- Time of day, reviving a downed friend (F4), items dropped and picked up (any player can pick
+  up the same item).
+- **Story** with `"storySync": true` (every player): script globals, told dialog options and the
+  quest log, both ways; a joining player gets the host's story state. See
+  [docs/SHARED-STORY.md](docs/SHARED-STORY.md).
 
-**Story (new, opt-in):** with `"storySync": true` in `GothicCoopConfig.json` (every player),
-script globals, told dialog options and the quest log are shared both ways, and a joining
-player gets the host's story state. Tested by bots on one PC; see
-[docs/SHARED-STORY.md](docs/SHARED-STORY.md).
-
-**Not shared:** items and XP from dialogs (they stay with the talker), chests and doors,
-saves. These come from reading the source code, not from a full playthrough.
+**Not shared:** items and XP given by dialogs (they stay with the talker), chests and doors,
+NPC-against-NPC deaths, saves.
 
 ## Install (every player)
 
 1. Gothic II: Gold Classic on Steam (2.6 fix). No patch needed.
-2. Subscribe to **Union - patch for Gothic 2** on the Steam Workshop.
-3. From the [latest release](../../releases), copy
-   `System\Autorun\GothicCoop.dll` to `<game>\System\Autorun\` and
-   `System\GothicCoopConfig.json` to `<game>\System\`. Back up first.
-4. Everyone needs the same DLL: compare `Get-FileHash` with the hash in the release notes.
-5. In `GothicCoopConfig.json` set `nickname`, and `server` to the host's IP (for example
-   the host's Radmin VPN address). Port `1234` UDP, the same for everyone.
+2. Back up your game folder (at least `System` and `Data`).
+3. **Union:** subscribe to **Union - patch for Gothic 2** on the Steam Workshop, then copy the
+   `Data` and `System` folders from `steamapps\workshop\content\39510\2787458679\` into
+   `steamapps\common\Gothic II\`, and move `Data\SystemPack.vdf` out of the game folder (Union
+   replaces it). This is the setup that was tested; whether subscribing alone is enough is not.
+4. From the [latest release](../../releases) (the zip under *Assets*, not the green *Code*
+   button), copy its `System` folder into the game folder: this adds
+   `System\Autorun\GothicCoop.dll` and `System\GothicCoopConfig.json`.
+5. Everyone needs the same DLL: compare `Get-FileHash` with the hash in the release notes.
+6. In `GothicCoopConfig.json` set `nickname`, and `server` to the host's IP (for example the
+   host's Radmin VPN address). Port `1234` UDP, the same for everyone.
 
 ## Play
 
-1. Everyone starts a new game, **finishes the opening talk with Xardas**, and saves.
-   (A client that joins during that talk gets stuck in it.)
+1. Everyone starts a new game (or loads the same save), **finishes the opening talk with
+   Xardas**, and saves. (A client that joins during that talk gets stuck in it.)
 2. Host presses **F1** (server). Others press **F2** (join).
-3. F2 again pauses/resumes sync, F3 respawns friend characters, F4 revives a downed
-   friend, P shows the log, O shows stats.
+3. F2 again pauses/resumes sync, F3 respawns friend characters, F4 revives a downed friend,
+   P shows the log, O shows stats.
+
+## Settings (`GothicCoopConfig.json`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `server`, `port`, `nickname` | | Host address, UDP port, your name |
+| `upnp` | `true` | Router port mapping on the host; `false` over a VPN |
+| `storySync` | `false` | Share story state (every player must turn it on) |
+| `storySyncIgnore` | | More player-local globals not to share, e.g. `["MY_VAR", "PREFIX*"]` |
+| `broadcastDistance` | `4500` | cm around each player in which the host shares NPCs |
+| `spawnInsertRange`, `spawnRemoveRange` | `4500`, `5000` | cm around the local hero in which the engine keeps NPCs; the host can only share NPCs its game has loaded |
+| `dialogJoin` | `"off"` | Experimental: `"key"` (join another player's dialog with `dialogJoinKey`, default F6) or `"auto"` (within `dialogJoinRange`, default 4000 cm) |
+
+### NPC range
+
+The game only loads NPCs within 45 m of its own hero. A client far from the host therefore
+sees the NPCs around it frozen. Measured on one PC (host at the tower, client 75 to 250 m away):
+
+| Host settings | Around the far client | Host frame rate |
+|---|---|---|
+| default (45 m) | frozen | ~880 fps |
+| `spawnInsertRange` 20000, `spawnRemoveRange` 22000 | live up to ~200 m | ~120 fps |
+| `spawnInsertRange` 40000, `spawnRemoveRange` 44000 | live up to 250 m+ | ~34 fps |
+
+Both copies were running on one PC, so the numbers are lower than on separate PCs. Set the
+spawn ranges on the host; keep `broadcastDistance` at 4500.
 
 ## Changes in this repo
 
 - Build with Visual Studio 2022 (toolset v143): missing `#include <chrono>`.
-- Crash fix: `Game_Loop` erased NPCs from `SyncNpcs` inside a range-for (undefined
-  behaviour, hit whenever an NPC is more than ~67 m away). Verified by a test that moves
-  the client far away and back.
-- `"upnp": false` option: skip router port mapping (not needed over a VPN).
-- Test bot, **off unless the config has `"autotest"`**: starts the session, logs JSON
-  state to `GothicCoopTest.log`, teleports on a schedule; test-only hooks let two copies
-  run on one PC. See [docs/TESTING.md](docs/TESTING.md).
+- Crash fix: `Game_Loop` erased NPCs from `SyncNpcs` inside a range-for (undefined behaviour,
+  hit whenever an NPC is more than ~67 m away). Verified by a test that moves the client far
+  away and back.
+- Client dialogs: the focused NPC's message queue is no longer cleared every frame while a
+  dialog is open.
+- Story sync (`StorySync.cpp`), NPCs shared around every player, configurable ranges,
+  experimental dialog joining (`DialogShare.cpp`, off by default), `"upnp": false`.
+- Test bot, **off unless the config has `"autotest"`**: drives two copies on one PC, loads a
+  save, logs JSON state; see [docs/TESTING.md](docs/TESTING.md).
 
 ## Build
 
@@ -74,37 +107,43 @@ Visual Studio 2022 Build Tools with the C++ workload:
 MSBuild GothicCoop.vcxproj "/p:Configuration=G2A MT Release" /p:Platform=Win32 /p:PlatformToolset=v143 /p:PreBuildEventUseInBuild=false /p:SolutionDir=<repo>\
 ```
 
-Output: `Bin\GothicCoop.dll`. The prebuilt `beforebuild.exe` step from the Union SDK
-template is skipped; the build does not need it.
+Output: `Bin\GothicCoop.dll`. The prebuilt `beforebuild.exe` step from the Union SDK template
+is skipped; the build does not need it.
 
 ## Known issues
 
-- Without `"storySync": true` story and quests are per player.
-- A client's dialog with a host-driven NPC can get stuck; F2 (pause sync) may help (untested).
-- NPCs are shared only around the host (~45 m); stay together.
+- Stay within 45 m of the host unless the host raises the spawn ranges (see "NPC range").
+- If a client reaches an area before the host, its own copies of the NPCs there do not match
+  the host's: monsters killed on the host can stay alive on the client.
+- Saves are per player; a host loading an older save does not rewind the clients.
+- Items and XP from dialogs stay with the talker.
 
-Code and documentation in this repo were written with the help of an AI assistant
-(Claude); commits say so.
+Code and documentation in this repo were written with the help of an AI assistant (Claude);
+commits say so.
 
 ---
 
 ## Türkçe
 
-Gothic II: Night of the Raven'ı arkadaşlarla birlikte oynamak için. Oyuncular birbirini
-görür, aynı NPC ve canavarlarla dövüşür; can ve yere atılan eşyalar ortaktır. Görevler ve
-hikâye herkesin kendisinde ilerler.
+Gothic II: Night of the Raven'ı arkadaşlarla birlikte oynamak için. Oyuncular birbirini görür,
+aynı NPC ve canavarlarla dövüşür; can ve yere atılan eşyalar ortaktır. `"storySync": true` ile
+görev ilerlemesi, konuşulmuş diyalog seçenekleri ve görev günlüğü de iki yönde paylaşılır.
 
-Mod **Colder**'ın yazdığı [GothicCoop](https://github.com/Gothic-Workshop/GothicCoop)'tur;
-bu repo derleme düzeltmeleri, bir çökme düzeltmesi ve otomatik test botu ekler.
+Mod **Colder**'ın yazdığı [GothicCoop](https://github.com/Gothic-Workshop/GothicCoop)'tur; bu
+repo düzeltmeler, hikâye senkronu, ayarlanabilir NPC menzili ve otomatik test botu ekler.
 
-**Kurulum:** Steam'de Gothic II: Gold Classic (2.6 fix) → Steam Workshop'tan "Union - patch
-for Gothic 2" abone ol → [son sürümdeki](../../releases) dosyaları oyun klasörüne kopyala
-(önce yedek al) → `GothicCoopConfig.json`'da `nickname` ve `server` (host'un IP'si, örn.
-Radmin VPN) yaz.
+**Kurulum:** Steam'de Gothic II: Gold Classic (2.6 fix) → oyun klasörünü yedekle → Steam
+Workshop'tan "Union - patch for Gothic 2" abone ol, `workshop\content\39510\2787458679\`
+içindeki `Data` ve `System` klasörlerini oyun klasörüne kopyala, `Data\SystemPack.vdf`'yi
+dışarı taşı → [son sürümdeki](../../releases) zip'in (*Assets* altında; yeşil *Code* düğmesi
+değil) `System` klasörünü oyun klasörüne kopyala → `GothicCoopConfig.json`'da `nickname` ve
+`server` (host'un IP'si, örn. Radmin VPN) yaz.
 
-**Oynama:** Herkes yeni oyunda Xardas'la konuşmayı bitirip kaydeder. Host **F1**, diğerleri
-**F2**. F2 tekrar = senkronu duraklat/sürdür, F3 = arkadaş karakterlerini yenile, F4 = düşen
-arkadaşı dirilt.
+**Oynama:** Herkes Xardas'la konuşmayı bitirip kaydeder. Host **F1**, diğerleri **F2**.
+F2 tekrar = senkronu duraklat/sürdür, F3 = arkadaş karakterlerini yenile, F4 = düşen arkadaşı
+dirilt.
 
-**Bilinen sorunlar:** Görevler ortak değil; client'ın NPC konuşması takılabilir; NPC'ler
-host'un ~45 m çevresinde paylaşılır, birlikte gezin.
+**Bilinen sorunlar:** Host'tan 45 m'den fazla uzaklaşınca çevredeki NPC'ler donuk görünür
+(host `spawnInsertRange`'i büyütürse uzaklık artar, FPS düşer); kayıtlar oyuncu başınadır;
+diyalogdan gelen eşya ve XP konuşana kalır. Başka oyuncunun konuşmasına katılma (`dialogJoin`)
+deneyseldir ve varsayılan olarak kapalıdır.

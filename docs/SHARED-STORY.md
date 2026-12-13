@@ -141,10 +141,43 @@ talk does not open the option menu once a client is connected, on either side), 
 journal shows a topic created by the sync, saving and loading with synced topics, items and XP
 rewards from those dialogs (stay with the talker).
 
+## 6c. Step 2 started: joining another player's dialog (`DialogShare.cpp`, experimental, off)
+
+With `"dialogJoin": "key"` the talker's game sends `DIALOG_START` (which NPC), every spoken
+line (`DIALOG_LINE`, from an `oCNpc::EV_Output` hook: speaker and output unit) and
+`DIALOG_END`. Another player gets a chat message; with F6 it is moved 2 m next to the NPC,
+held still (`SetMovLock`), and each line is played on its copy of the speaker (sound and
+subtitle). `"auto"` joins players within `dialogJoinRange` without the key. Protocol 62.
+
+Not tested: bots cannot open a dialog once a client is connected (on either side; the
+dialog camera opens, the information manager never does), while people can (2026-11-23:
+the host talked to Xardas with a client connected and the option disappeared on the client).
+It stays off by default until two people have tried it.
+
+## 6d. NPC range (measured)
+
+The engine keeps NPCs within `oCSpawnManager` insert/remove ranges of the local hero
+(defaults 4500/5000 cm), so the host's world has nothing around a client 45 m away. Host at
+the tower, client at 75, 132, 197 and 251 m (`qa/run_range.ps1`, one PC):
+
+| Host spawn range | Broadcast | Around the client | NPCs broadcast | Host fps | Send queue |
+|---|---|---|---|---|---|
+| 45 m (default) | 45 m around the host | 0 synced at every stop | 7 | ~880 | 0 |
+| 400 m | 400 m around the host | all synced | ~700 | 21 | up to 400 000 |
+| 400 m | 45 m around every player | all synced | 11-54 | 34 | 0 |
+| 200 m | 45 m around every player | synced up to ~200 m, frozen at 251 m | 11-17 | ~120 | 0 |
+
+The broadcast now covers every player (`GetVisibleNpcs(centers)`). The remaining cost is the
+engine running every NPC within the spawn range. A better fix is to make the host's spawn
+manager insert NPCs around every player (hook `oCSpawnManager::CheckInsertNpc` /
+`CheckRemoveNpc`), so the host runs only NPCs near some player.
+
 ## 7. Other findings
 
 - `RemoteNpc` allocates a new `zVEC3` for every position packet and never frees the old one
   (`lastPositionFromServer = new zVEC3(...)`): a slow memory leak.
 - `SafeQueue::isEmpty` reads the queue without the lock.
-- A host-side talk started right after the client joined once stalled in a run animation;
-  started 10 s earlier it worked in the next 4 of 4 pair runs. Unknown cause.
+- Bot talks started after a client joined stall on both sides (see 6c); people are not affected.
+- A malformed utotest config used to crash the game (a JSON exception in the bot); it now
+  turns the bot off and logs utotest_config_error. Test logs are written with invalid UTF-8
+  replaced, since game text is Windows-1252.

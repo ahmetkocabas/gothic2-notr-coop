@@ -69,6 +69,9 @@ they must). No slow frames, watchdog reports or unexpected exits.
 2026-11-23 (after the story probes and the client dialog changes): 21/21, 21/21, 21/21; negative
 control 8/18. No slow frames, watchdog reports or unexpected exits.
 
+2026-12-13 (v0.2.0: story sync on in pair runs, NPCs shared around every player, dialog join off):
+21/21, 21/21, 21/21; negative control 8/18. No slow frames, watchdog reports or unexpected exits.
+
 ## Shared-story research run
 
 ```
@@ -79,3 +82,16 @@ Both copies log story snapshots (`storyEveryMs`), nearby NPCs (`nearRadius`) and
 talks (`talks`: walk up to an NPC, open its infos the way `ZS_Talk` does, pick options by name).
 `qa\analyze_story.py` reports what each side saw during the talks, the NPCs around a client far
 from the host, and how the two `GothicCoopStory.json` files differ. Findings: [SHARED-STORY.md](SHARED-STORY.md).
+
+## Other runs
+
+- `qa\run_range.ps1 -Root <root> [-Range cm] [-Broadcast cm]`: the client hops to 75, 132,
+  197 and 251 m from the host; `qa\analyze_range.py` reports synced and moving NPCs around the
+  client, the host's world there, frame rates and the send queue (results in
+  [SHARED-STORY.md](SHARED-STORY.md#6d-npc-range-measured)).
+- `qa\run_dialog.ps1 -Root <root>`: a host dialog with the client set to join it
+  (`joinDialogs`); `qa\analyze_dialog.py` reads it. Bots cannot open the dialog once a client
+  is connected, so this run does not test dialog joining yet.
+- `"loadSave": <slot>` in `autotest` loads that save right after the start, e.g. a save made
+  after the opening talk with Xardas (copy the same `Saves\savegameN` into both test copies).
+- State lines also carry `fps` and `sendQueue`.
