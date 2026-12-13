@@ -3,7 +3,14 @@ namespace GOTHIC_ENGINE {
         PluginState = "UpdateVisibleNpc";
 
         if (ServerThread) {
-            auto npcs = GetVisibleNpcs();
+            std::vector<zVEC3> centers = { player->GetPositionWorld() };
+            for (auto& pair : SyncNpcs) {
+                auto remote = pair.second;
+                if (remote && IsCoopPlayer(remote->name) && remote->lastPositionFromServer) {
+                    centers.push_back(*remote->lastPositionFromServer);
+                }
+            }
+            auto npcs = GetVisibleNpcs(centers);
             std::map<string, LocalNpc*> updatedBroadcastNpcs;
 
             for each (auto npc in npcs)

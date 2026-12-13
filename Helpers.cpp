@@ -27,21 +27,30 @@ namespace GOTHIC_ENGINE {
         return zfactory->CreateItem(insIndex);
     }
 
-    std::vector<oCNpc*> GetVisibleNpcs() {
+    // NPCs within BROADCAST_DISTANCE of any of the centers (the host and every other player),
+    // so a player away from the host also gets the NPCs around it, if the host's world has them.
+    std::vector<oCNpc*> GetVisibleNpcs(const std::vector<zVEC3>& centers) {
         std::vector<oCNpc*> npcs;
         auto* list = ogame->GetGameWorld()->voblist_npcs->next;
 
         while (list) {
             auto npc = list->data;
             auto npcPosition = npc->GetPositionWorld();
-            auto playerPosition = player->GetPositionWorld();
 
             if (npc->vobLeafList.GetNum() == 0) {
                 list = list->next;
                 continue;
             }
 
-            if (playerPosition.Distance(npcPosition) < BROADCAST_DISTANCE) {
+            bool nearSomebody = false;
+            for (auto& center : centers) {
+                if (center.Distance(npcPosition) < BROADCAST_DISTANCE) {
+                    nearSomebody = true;
+                    break;
+                }
+            }
+
+            if (nearSomebody) {
                 if (!npc->IsAPlayer() && !npc->GetObjectName().StartWith("FRIEND_")) {
                     npcs.push_back(npc);
                 }
