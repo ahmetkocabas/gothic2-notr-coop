@@ -471,6 +471,22 @@ namespace GOTHIC_ENGINE {
                     }
                     j["done"] = done;
                 }
+                else if (kind == "xp") {
+                    // like a dialog reward: the game's B_GivePlayerXP
+                    int index = parser->GetIndex(zSTRING("B_GIVEPLAYERXP"));
+                    j["done"] = index >= 0;
+                    if (index >= 0) {
+                        parser->CallFunc(index, p[3].get<int>());
+                    }
+                    j["xpNow"] = (long long)player->experience_points;
+                }
+                else if (kind == "item") {
+                    int index = parser->GetIndex(zSTRING(name.c_str()));
+                    j["done"] = index >= 0;
+                    if (index >= 0) {
+                        player->CreateItems(index, p[3].get<int>());
+                    }
+                }
                 else if (kind == "int") {
                     auto sym = parser->GetSymbol(zSTRING(name.c_str()));
                     j["done"] = sym != NULL;

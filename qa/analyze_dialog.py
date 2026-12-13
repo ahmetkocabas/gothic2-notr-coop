@@ -33,3 +33,17 @@ print(f"client showed {sum(1 for g in watched if g.get('hasText'))} subtitled li
       f"(of {len(watched)} lines while watching)")
 st = [e for e in C if e.get("event") == "state"]
 print(f"client still moving freely: hp {st[-1]['hp'] if st else '-'}, exceptions {len(ev(C, 'exception'))}, stuck {len(ev(C, 'main_thread_stuck'))}")
+
+# rewards (RewardShare.cpp)
+def xp_at(log, wall):
+    s = [e for e in log if e.get("event") == "story" and e["wall"] <= wall]
+    return s[-1]["xp"] if s else None
+for e in ev(H, "reward_sent"):
+    print(f"\nhost reward_sent: mode {e.get('mode')}, xp {e.get('xp')}, players {e.get('players')}, items {e.get('items')}, "
+          f"host kept {e.get('xpKept')} XP, trade {e.get('trade')}")
+for e in ev(C, "reward_applied"):
+    print(f"client reward_applied: mode {e.get('mode')}, xp {e.get('xp')}, items {e.get('items')}")
+hs = [e for e in H if e.get("event") == "story"]
+cs = [e for e in C if e.get("event") == "story"]
+if hs and cs:
+    print(f"xp at the end: host {hs[-1]['xp']}, client {cs[-1]['xp']}")
