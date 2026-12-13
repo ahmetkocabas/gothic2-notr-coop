@@ -247,6 +247,7 @@ namespace GOTHIC_ENGINE {
             n["inWorld"] = npc->vobLeafList.GetNum() > 0;
             if (NpcToUniqueNameList.count(npc)) {
                 auto unique = NpcToUniqueNameList[npc];
+                n["u"] = std::string(unique.ToChar());
                 n["synced"] = SyncNpcs.count(unique) > 0;      // client: driven by the host
                 n["broadcast"] = BroadcastNpcs.count(unique) > 0; // host: sent to clients
             }
@@ -470,6 +471,29 @@ namespace GOTHIC_ENGINE {
                         }
                     }
                     j["done"] = done;
+                }
+                else if (kind == "spawn") {
+                    // an extra NPC of that instance 3 m in front of the hero, in this copy only
+                    int index = parser->GetIndex(zSTRING(name.c_str()));
+                    auto p = player->GetPositionWorld();
+                    auto npc = index >= 0 ? ogame->spawnman->SummonNpc(index, zVEC3(p[0] + 300, p[1], p[2]), 0.f) : NULL;
+                    j["done"] = npc != NULL;
+                }
+                else if (kind == "kill") {
+                    // like another NPC killing them: every NPC of that instance within 30 m dies
+                    int killed = 0;
+                    auto want = ProbeUpper(name);
+                    for (auto node = ogame->GetGameWorld()->voblist_npcs->next; node; node = node->next) {
+                        auto npc = node->data;
+                        if (npc && npc != player && !npc->IsDead() && ProbeUpper(npc->GetInstanceName().ToChar()) == want
+                            && (npc->GetPositionWorld() - player->GetPositionWorld()).LengthApprox() < 3000) {
+                            npc->SetAttribute(NPC_ATR_HITPOINTS, 0);
+                            npc->DoDie(npc);
+                            killed++;
+                        }
+                    }
+                    j["done"] = killed > 0;
+                    j["killed"] = killed;
                 }
                 else if (kind == "xp") {
                     // like a dialog reward: the game's B_GivePlayerXP
