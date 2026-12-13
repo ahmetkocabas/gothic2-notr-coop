@@ -195,10 +195,14 @@ the tower, client at 75, 132, 197 and 251 m (`qa/run_range.ps1`, one PC):
 | 400 m | 45 m around every player | all synced | 11-54 | 34 | 0 |
 | 200 m | 45 m around every player | synced up to ~200 m, frozen at 251 m | 11-17 | ~120 | 0 |
 
-The broadcast now covers every player (`GetVisibleNpcs(centers)`). The remaining cost is the
-engine running every NPC within the spawn range. A better fix is to make the host's spawn
-manager insert NPCs around every player (hook `oCSpawnManager::CheckInsertNpc` /
-`CheckRemoveNpc`), so the host runs only NPCs near some player.
+The broadcast now covers every player (`GetVisibleNpcs(centers)`). The remaining cost was the
+engine running every NPC within the spawn range; `"spawnAroundPlayers": true` (`SpawnShare.cpp`)
+fixes that: the host runs `oCSpawnManager::CheckInsertNpc` once more with the camera position set
+to each other player, and `CheckRemoveNpc` keeps NPCs that are near any player. Default ranges:
+
+| Host settings | Around the client (75 / 132 / 197 / 251 m) | Host fps | Send queue |
+|---|---|---|---|
+| `spawnAroundPlayers`, 45 m ranges | synced and animated at every stop (3/3, 2/2, 12-14, 15/15) | 184-445 | 0-3 |
 
 ## 7. Other findings
 

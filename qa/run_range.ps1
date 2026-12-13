@@ -1,8 +1,9 @@
 # How far apart can the players be? Both copies load a save, the host stays at the tower,
 # the client hops to points 73 m, 130 m, 195 m and 320 m away (spots from a human session).
 # -Range 0 keeps the defaults (45 m); otherwise broadcastDistance and the engine's spawn
-# ranges are set to that many cm on both copies; -Broadcast sets broadcastDistance separately. qa\analyze_range.py reads the logs.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$Range = 0, [int]$Broadcast = 0, [int]$SaveSlot = 2, [int]$Seconds = 175,
+# ranges are set to that many cm on both copies; -Broadcast sets broadcastDistance separately;
+# -SpawnAround turns on spawnAroundPlayers (the host spawns NPCs around every player). qa\analyze_range.py reads the logs.
+param([Parameter(Mandatory = $true)][string]$Root, [int]$Range = 0, [int]$Broadcast = 0, [switch]$SpawnAround, [int]$SaveSlot = 2, [int]$Seconds = 175,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 $hops = @(
@@ -22,6 +23,7 @@ function Write-Config($dir, $role, $nick, $startAfter, $teleports) {
         autotest = [ordered]@{ role = $role; allowMultiInstance = $true; startAfterMs = $startAfter; reportEveryMs = 1000
             loadSave = $SaveSlot; nearRadius = 3000; teleports = $teleports }
     }
+    if ($SpawnAround) { $cfg.spawnAroundPlayers = $true }
     if ($Range -gt 0) {
         $cfg.broadcastDistance = $(if ($Broadcast -gt 0) { $Broadcast } else { $Range })
         $cfg.spawnInsertRange = $Range
