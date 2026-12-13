@@ -64,6 +64,7 @@ namespace GOTHIC_ENGINE {
     static std::map<string, oCNpc*> PlayerNameToNpc;
 
     static std::map<string, oCNpc*> KilledByPlayerNpcNames;
+    void WorldTestLog(json j);   // SpawnShare.cpp: writes to the autotest log when it is on
 
     static SafeQueue<json> ReadyToSendJsons;
     static SafeQueue<json> ReadyToBeDistributedPackets;

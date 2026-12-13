@@ -256,7 +256,17 @@ namespace GOTHIC_ENGINE {
             if (!IsCoopPlayer(name) && hp == 0) {
                 if (hasNpc) {
                     if (!npc->IsDead() && KilledByPlayerNpcNames.count(name) == 0) {
-                        npc->SetAttribute(NPC_ATR_HITPOINTS, 1);
+                        if (CoopConfig.value("syncNpcDeaths", true)) {
+                            // died on the host to something else than this player (another NPC,
+                            // another player): die here too. The NPC itself is the killer, so this
+                            // player gets no experience; story effects come with story sync.
+                            npc->SetAttribute(NPC_ATR_HITPOINTS, 0);
+                            npc->DoDie(npc);
+                            WorldTestLog(json({ { "event", "npc_died_from_host" }, { "npc", std::string(name.ToChar()) } }));
+                        }
+                        else {
+                            npc->SetAttribute(NPC_ATR_HITPOINTS, 1);
+                        }
                     } else {
                         npc->SetAttribute(NPC_ATR_HITPOINTS, 0);
                     }

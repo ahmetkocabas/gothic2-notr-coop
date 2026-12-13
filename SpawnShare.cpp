@@ -30,6 +30,68 @@ namespace GOTHIC_ENGINE {
         return out;
     }
 
+    void WorldTestLog(json j) {
+        if (AutoTestEnabled) {
+            AutoTestWrite(j);
+        }
+    }
+
+    // Client: NPCs of a group (several of the same kind, e.g. goblins at one spawn point) that the
+    // host does not drive although the host covers this area are extra copies the host does not
+    // have (the client got there first and spawned its own). They stay alive here while the
+    // host's ones die, so they are removed after a few seconds. Named NPCs are never touched.
+    // Config "removeOrphanNpcs" (default true).
+    static std::map<oCNpc*, long long> OrphanSince;
+    static long long OrphanLastCheckMs = 0;
+
+    void OrphanCleanupLoop() {
+        if (!ClientThread || IsCoopPaused || !player || IsLoadingLevel || !CoopConfig.value("removeOrphanNpcs", true)) {
+            return;
+        }
+        if (CurrentMs - OrphanLastCheckMs < 1000) {
+            return;
+        }
+        OrphanLastCheckMs = CurrentMs;
+
+        // does the host cover the area around us? (it is near, or it spawns around every player)
+        bool covered = CoopConfig.value("spawnAroundPlayers", false);
+        auto me = player->GetPositionWorld();
+        for (auto& pn : PlayerNpcs) {
+            if (pn.second == "HOST" && pn.first && (pn.first->GetPositionWorld() - me).LengthApprox() < BROADCAST_DISTANCE * 0.8f) {
+                covered = true;
+            }
+        }
+        if (!covered) {
+            OrphanSince.clear();
+            return;
+        }
+
+        std::map<oCNpc*, long long> still;
+        for (auto node = ogame->GetGameWorld()->voblist_npcs->next; node; node = node->next) {
+            auto npc = node->data;
+            if (!npc || npc == player || npc->IsDead() || PlayerNpcs.count(npc) || npc->vobLeafList.GetNum() == 0) {
+                continue;
+            }
+            if ((npc->GetPositionWorld() - me).LengthApprox() > BROADCAST_DISTANCE * 0.6f) {
+                continue;
+            }
+            if (NamesCounter[string(npc->GetObjectName())] < 2 || !NpcToUniqueNameList.count(npc)) {
+                continue;   // named NPC, or not known yet
+            }
+            if (SyncNpcs.count(NpcToUniqueNameList[npc])) {
+                continue;   // driven by the host
+            }
+            long long since = OrphanSince.count(npc) ? OrphanSince[npc] : CurrentMs;
+            if (CurrentMs - since > 6000) {
+                WorldTestLog(json({ { "event", "orphan_removed" }, { "npc", std::string(NpcToUniqueNameList[npc].ToChar()) } }));
+                ogame->spawnman->DeleteNpc(npc);
+                continue;
+            }
+            still[npc] = since;
+        }
+        OrphanSince = still;
+    }
+
 #if ENGINE >= Engine_G2
     void __fastcall oCSpawnManager_CheckInsertNpc(oCSpawnManager*, void*);
     CInvoke<void(__thiscall*)(oCSpawnManager*)> Ivk_oCSpawnManager_CheckInsertNpc(0x007780B0, &oCSpawnManager_CheckInsertNpc);

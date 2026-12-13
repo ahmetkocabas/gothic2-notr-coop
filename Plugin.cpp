@@ -105,6 +105,7 @@ namespace GOTHIC_ENGINE {
         DialogShareLoop();
         DevMenuLoop();
         RewardShareLoop();
+        OrphanCleanupLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
