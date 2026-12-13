@@ -19,8 +19,8 @@ two-client test bot. License: **AGPL-3.0** (same as upstream).
 | Game version | Steam "Gothic II: Gold Classic", `Gothic2.exe` 2.6 (fix) |
 | Union | 1.0m (Steam Workshop) |
 | Tested by bots | Two game clients on one PC: 3 passes of 21 checks (connection, positions both ways, teleports, far-away NPC handling) plus a failing negative control; story sync both ways and on join; NPC range at 45, 200 and 400 m. See [docs/TESTING.md](docs/TESTING.md). |
-| Tested by people | Two clients on one PC: positions within 2 m both ways, a shared fight in sync, client and host dialogs with Xardas, story sync both ways (a told option disappears for the other player). |
-| Not tested yet | Two PCs over the internet or a VPN; joining another player's dialog (off by default); changing worlds; long sessions. |
+| Tested by people | Two clients on one PC: positions within 2 m both ways, a shared fight in sync, client and host dialogs with Xardas, story sync both ways (a told option disappears for the other player). ; watching each other's dialogs with F6 both ways (subtitles, sound, options), the teleport menu. |
+| Not tested yet | Two PCs over the internet or a VPN; changing worlds; long sessions. |
 
 ## What is shared
 
@@ -70,7 +70,8 @@ NPC-against-NPC deaths, saves.
 | `storySyncIgnore` | | More player-local globals not to share, e.g. `["MY_VAR", "PREFIX*"]` |
 | `broadcastDistance` | `4500` | cm around each player in which the host shares NPCs |
 | `spawnInsertRange`, `spawnRemoveRange` | `4500`, `5000` | cm around the local hero in which the engine keeps NPCs; the host can only share NPCs its game has loaded |
-| `dialogJoin` | `"off"` | Experimental: `"key"` (join another player's dialog with `dialogJoinKey`, default F6) or `"auto"` (within `dialogJoinRange`, default 4000 cm) |
+| `dialogJoin` | `"key"` | `"key"` (watch another player's dialog with `dialogJoinKey`, default F6: subtitles, options and sound on your screen, you are moved next to the talker) or `"auto"` (shown without moving to players within `dialogJoinRange`, default 4000 cm) |
+| `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana; places can be set with `devLocations` |
 
 ### NPC range
 
@@ -95,7 +96,8 @@ spawn ranges on the host; keep `broadcastDistance` at 4500.
 - Client dialogs: the focused NPC's message queue is no longer cleared every frame while a
   dialog is open.
 - Story sync (`StorySync.cpp`), NPCs shared around every player, configurable ranges,
-  experimental dialog joining (`DialogShare.cpp`, off by default), `"upnp": false`.
+  dialog watching (`DialogShare.cpp`, F6), a developer teleport menu
+  (`DevMenu.cpp`, off by default), `"upnp": false`.
 - Test bot, **off unless the config has `"autotest"`**: drives two copies on one PC, loads a
   save, logs JSON state; see [docs/TESTING.md](docs/TESTING.md).
 
@@ -145,5 +147,4 @@ dirilt.
 
 **Bilinen sorunlar:** Host'tan 45 m'den fazla uzaklaşınca çevredeki NPC'ler donuk görünür
 (host `spawnInsertRange`'i büyütürse uzaklık artar, FPS düşer); kayıtlar oyuncu başınadır;
-diyalogdan gelen eşya ve XP konuşana kalır. Başka oyuncunun konuşmasına katılma (`dialogJoin`)
-deneyseldir ve varsayılan olarak kapalıdır.
+diyalogdan gelen eşya ve XP konuşana kalır. Başka oyuncunun konuşmasını **F6** ile izleyebilirsin: konuşanın yanına ışınlanırsın, altyazılar, sesler ve seçenekler senin ekranında da görünür.

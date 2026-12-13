@@ -141,18 +141,32 @@ talk does not open the option menu once a client is connected, on either side), 
 journal shows a topic created by the sync, saving and loading with synced topics, items and XP
 rewards from those dialogs (stay with the talker).
 
-## 6c. Step 2 started: joining another player's dialog (`DialogShare.cpp`, experimental, off)
+## 6c. Step 2: watching another player's dialog (`DialogShare.cpp`, experimental, off)
 
-With `"dialogJoin": "key"` the talker's game sends `DIALOG_START` (which NPC), every spoken
-line (`DIALOG_LINE`, from an `oCNpc::EV_Output` hook: speaker and output unit) and
-`DIALOG_END`. Another player gets a chat message; with F6 it is moved 2 m next to the NPC,
-held still (`SetMovLock`), and each line is played on its copy of the speaker (sound and
-subtitle). `"auto"` joins players within `dialogJoinRange` without the key. Protocol 62.
+With `"dialogJoin": "key"` the talker's game sends `DIALOG_START` (NPC display name and
+position, the talker's position), every line spoken by the NPC or the talker (`DIALOG_LINE`,
+from an `oCNpc::EV_Output` hook: speaker name, subtitle text and sound file looked up in the
+output-unit library via `csMan->LibValidateOU` / `LibGet`), the option list whenever the menu
+is open (`DIALOG_CHOICES`, info descriptions or `Info_AddChoice` texts) and `DIALOG_END`.
+Lines of other NPCs nearby (ambient talk) are not sent. A player who joins while a dialog runs
+gets it announced again. A watcher presses F6: it is moved next to the **talker** (whose
+position comes from the talker's game) and can still move and look around; the subtitles and
+the options are drawn on its screen and the sound is played wherever its copy of the NPC is.
+`"auto"` shows the dialog to players within `dialogJoinRange` without moving them. Protocol 63.
 
-Not tested: bots cannot open a dialog once a client is connected (on either side; the
-dialog camera opens, the information manager never does), while people can (2026-11-23:
-the host talked to Xardas with a client connected and the option disappeared on the client).
-It stays off by default until two people have tried it.
+First human test (v1, 2026-12-13) failed: F6 moved the watcher to the harbour, because the
+watcher's copy of the NPC was not loaded (position 0,0,0, which is at the harbour), the lines
+were played on that far copy, and the watcher was held still. v2 above fixes all three.
+
+Bot test of v2 (`qa/run_dialog.ps1 -SaveSlot 0`, host talks to Xardas, client joins during the
+dialog): the host sent 13 lines, all with subtitle and sound file, and 6 option lists; the
+client joined 1 m from the talker, showed 10 subtitled lines and played 10 sounds, no
+exceptions. Not yet checked by people; the client-talks-host-watches direction runs through the
+same code but bots cannot start a dialog once a client is connected.
+
+Bot dialogs: the bot used to send `EV_PROCESSINFOS` with the hero as target, which made the
+information manager take the hero as its NPC; it now targets the NPC. Bot dialogs started after a
+client joined still never reach the first line (people are not affected).
 
 ## 6d. NPC range (measured)
 
