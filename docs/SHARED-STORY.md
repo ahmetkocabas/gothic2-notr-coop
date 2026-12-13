@@ -241,6 +241,21 @@ took a mana potion, opened a door and unlocked the chest; the client saw the che
 fewer, the door open and the chest unlocked. The client then took the bolts and closed the door;
 the host saw both. Not tested by people yet (real lock picking, a chest opened by both at once).
 
+## 6h. Shared saves (`SaveShare.cpp`, `"sharedSaves"`)
+
+A Gothic save holds the player's own hero inside the world, so sending the host's save file to
+the clients would turn them into the host's hero. Instead saving and loading are coordinated:
+hooks on `oCGame::WriteSavegame` and `oCGame::LoadSavegame` on the host send `COOP_SAVE` /
+`COOP_LOAD` with the slot, and every client saves into / loads the same slot of its own game
+(each keeps its own hero; the shared state was in sync when they saved). After a load the host
+sends its whole story state again; a client that loads on its own asks for it (`STORY_RESYNC`).
+A client without a save in that slot does not load and says so. Protocol 66.
+
+Bot test (`qa/run_save.ps1`): the host saved into slot 6 and the client saved too; the client
+then moved 20 m and set a quest variable (which story sync passed to the host); the host loaded
+slot 6, the client loaded it as well and was back 0.1 m from where it had saved, and the quest
+variable was 0 again on both; no shared global differed.
+
 ## 7. Other findings
 
 - `RemoteNpc` allocates a new `zVEC3` for every position packet and never frees the old one

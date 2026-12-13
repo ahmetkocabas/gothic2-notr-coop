@@ -39,7 +39,7 @@ see Settings).
 
 **World:** chest contents, locks and doors are shared (`"worldSync"`).
 
-**Not shared:** saves.
+**Saves:** the host saves and loads for everybody (`"sharedSaves"`).
 
 ## Install (every player)
 
@@ -61,7 +61,8 @@ see Settings).
 1. Everyone starts a new game (or loads the same save), **finishes the opening talk with
    Xardas**, and saves. (A client that joins during that talk gets stuck in it.)
 2. Host presses **F1** (server). Others press **F2** (join).
-3. F2 again pauses/resumes sync, F3 respawns friend characters, F4 revives a downed friend,
+3. Save and load as the host: the others save into and load the same slot automatically.
+4. F2 again pauses/resumes sync, F3 respawns friend characters, F4 revives a downed friend,
    P shows the log, O shows stats.
 
 ## Settings (`GothicCoopConfig.json`)
@@ -79,6 +80,7 @@ see Settings).
 | `syncNpcDeaths` | `true` | An NPC that died on the host to another NPC (or another player) dies on the clients too (the client gets no XP for it) |
 | `removeOrphanNpcs` | `true` | Client: monsters of a group that only the client has (it reached the area first) are removed once the host covers the area, so their deaths cannot get out of step |
 | `worldSync` | `true` | Chests (contents, lock) and doors (open/closed, lock) are shared: what one player takes from a chest is gone for everybody |
+| `sharedSaves` | `true` | When the host saves, every player saves into the same slot; when the host loads a slot, everybody loads it (each keeps their own hero) |
 | `rewardMode` | `"all"` | XP and items a player gets during a dialog (quest rewards): `"all"` every player gets the same, `"split"` items stay with the talker and the XP is divided between the players, `"off"` nothing is shared. Items bought in a trade are never shared |
 | `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana; places can be set with `devLocations` |
 
@@ -125,7 +127,6 @@ is skipped; the build does not need it.
 
 - Stay within 45 m of the host unless the host turns on `spawnAroundPlayers` (or raises the spawn
   ranges, see "NPC range").
-- Saves are per player; a host loading an older save does not rewind the clients.
 
 Code and documentation in this repo were written with the help of an AI assistant (Claude);
 commits say so.
