@@ -196,7 +196,7 @@ namespace GOTHIC_ENGINE {
         full["log"] = titles;
         full["xp"] = (long long)player->experience_points;
         std::ofstream f(std::string(GothicExeFolderPath) + "\\GothicCoopStory.json", std::ios_base::trunc | std::ios_base::out);
-        f << full.dump();
+        f << full.dump(-1, ' ', false, json::error_handler_t::replace);
 
         ProbeIntValues = ints;
         ProbeTold = told;
@@ -300,7 +300,7 @@ namespace GOTHIC_ENGINE {
         out["npcs"] = all;
         out["waypoints"] = wps;
         std::ofstream f(std::string(GothicExeFolderPath) + "\\GothicCoopNpcs.json", std::ios_base::trunc | std::ios_base::out);
-        f << out.dump();
+        f << out.dump(-1, ' ', false, json::error_handler_t::replace);
         json j; j["event"] = "npcs_dumped"; j["count"] = (int)all.size(); j["waypoints"] = (int)wps.size();
         AutoTestWrite(j);
     }

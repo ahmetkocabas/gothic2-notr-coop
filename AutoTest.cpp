@@ -31,6 +31,11 @@ namespace GOTHIC_ENGINE {
     static zVEC3 AutoTestHoldPos;
     static size_t AutoTestNextTeleport = 0;
     static std::string AutoTestLogPath;
+    static int AutoTestLoadSave = 0;          // "loadSave": slot to load right after the start
+    static bool AutoTestSaveLoaded = false;
+    static bool AutoTestJoinDialogs = false;   // "joinDialogs": true joins every remote dialog
+    void DialogJoinNowForTest();               // DialogShare.cpp
+    static int AutoTestFrames = 0;
 
     static void AutoTestWrite(json& j) {
         j["t"] = CurrentMs - AutoTestWorldMs;
@@ -38,7 +43,7 @@ namespace GOTHIC_ENGINE {
         j["nick"] = std::string(MyNickname.ToChar());
         j["role"] = AutoTestRole;
         std::ofstream f(AutoTestLogPath, std::ios_base::app | std::ios_base::out);
-        f << j.dump() << "\n";
+        f << j.dump(-1, ' ', false, json::error_handler_t::replace) << "\n";
     }
 
     static json AutoTestPos(oCNpc* npc) {
@@ -59,16 +64,29 @@ namespace GOTHIC_ENGINE {
             return;
         }
 
-        AutoTestStartAfterMs = c.value("startAfterMs", 8000);
-        AutoTestReportEveryMs = c.value("reportEveryMs", 1000);
-        if (c.contains("teleports")) {
-            for (auto& tp : c["teleports"]) {
-                AutoTestTeleports.push_back({ tp[0].get<float>(), tp[1].get<float>(), tp[2].get<float>(), tp[3].get<float>(), tp.size() > 4 ? tp[4].get<float>() : 0.f, tp.size() > 5 ? tp[5].get<float>() : 0.f });
-            }
-        }
-
-        StoryProbeReadConfig(c);
         AutoTestLogPath = std::string(GothicExeFolderPath) + "\\GothicCoopTest.log";
+        // a malformed test config must not take the game down: report it and leave the bot off
+        try {
+            AutoTestStartAfterMs = c.value("startAfterMs", 8000);
+            AutoTestReportEveryMs = c.value("reportEveryMs", 1000);
+            AutoTestLoadSave = c.value("loadSave", 0);
+            AutoTestJoinDialogs = c.value("joinDialogs", false);
+            if (c.contains("teleports")) {
+                for (auto& tp : c["teleports"]) {
+                    AutoTestTeleports.push_back({ tp[0].get<float>(), tp[1].get<float>(), tp[2].get<float>(), tp[3].get<float>(), tp.size() > 4 ? tp[4].get<float>() : 0.f, tp.size() > 5 ? tp[5].get<float>() : 0.f });
+                }
+            }
+            StoryProbeReadConfig(c);
+        }
+        catch (std::exception& ex) {
+            std::ofstream f(AutoTestLogPath, std::ios_base::app | std::ios_base::out);
+            json j;
+            j["event"] = "autotest_config_error";
+            j["error"] = ex.what();
+            f << j.dump(-1, ' ', false, json::error_handler_t::replace) << "\n";
+            ChatLog("(Gothic Coop) autotest config error, bot is off");
+            return;
+        }
         AutoTestEnabled = true;
     }
 
@@ -116,8 +134,29 @@ namespace GOTHIC_ENGINE {
             j["event"] = "world_loaded";
             j["world"] = std::string(ogame->GetGameWorld()->GetWorldFilename().ToChar());
             j["me"] = AutoTestPos(player);
+            j["broadcastDistance"] = BROADCAST_DISTANCE;
+            j["spawnInsertRange"] = oCSpawnManager::GetInsertRange();
+            j["spawnRemoveRange"] = oCSpawnManager::GetRemoveRange();
             AutoTestWrite(j);
         }
+
+        // a save made after the opening talk, so tests do not wait for Xardas
+        if (AutoTestLoadSave > 0 && !AutoTestSaveLoaded) {
+            AutoTestSaveLoaded = true;
+            json j;
+            j["event"] = "save_loading";
+            j["slot"] = AutoTestLoadSave;
+            AutoTestWrite(j);
+            ogame->LoadSavegame(AutoTestLoadSave, TRUE);
+            json k;
+            k["event"] = "save_loaded";
+            k["slot"] = AutoTestLoadSave;
+            k["me"] = AutoTestPos(player);
+            AutoTestWrite(k);
+            AutoTestWorldMs = CurrentMs = GetCurrentMs();
+            return;
+        }
+        AutoTestFrames++;
 
         auto elapsed = CurrentMs - AutoTestWorldMs;
 
@@ -182,6 +221,9 @@ namespace GOTHIC_ENGINE {
         }
 
         StoryProbeLoop(elapsed, AutoTestSessionStarted);
+        if (AutoTestJoinDialogs) {
+            DialogJoinNowForTest();
+        }
 
         if (AutoTestHolding) {
             player->SetCollDet(FALSE);
@@ -202,6 +244,9 @@ namespace GOTHIC_ENGINE {
             j["talking"] = IsPlayerTalkingWithAnybody();
             j["syncNpcs"] = (int)SyncNpcs.size();
             j["broadcastNpcs"] = (int)BroadcastNpcs.size();
+            j["fps"] = (int)(AutoTestFrames * 1000 / (AutoTestReportEveryMs > 0 ? AutoTestReportEveryMs : 1000));
+            j["sendQueue"] = ReadyToSendJsons.size();
+            AutoTestFrames = 0;
 
             json players = json::array();
             for (auto& pn : PlayerNpcs) {
