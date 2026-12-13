@@ -1,8 +1,8 @@
-# World state run (the goblin case): both copies load a save; the client goes to Cavalorn's spot
+# World state runs. Default: the goblin case: both copies load a save; the client goes to Cavalorn's spot
 # first (its own game spawns the monsters there), the host arrives later and kills the goblins
 # there the way another NPC would. qa\analyze_world.py checks that the client's goblins die too
 # and that client-only extra copies are removed.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 140, [string]$Kind = "YGOBBO_GREEN", [int]$KillAt = 95000, [switch]$ExtraOnClient,
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 140, [string]$Kind = "YGOBBO_GREEN", [int]$KillAt = 95000, [switch]$ExtraOnClient, [switch]$Mobs,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 $cavalorn = @(24922, 3368, -21047)
@@ -34,8 +34,16 @@ foreach ($n in 1, 2) {
 $hostTp = @(, @(70000, ($cavalorn[0] + 200), $cavalorn[1], $cavalorn[2], 0, 1))
 $clientTp = @(, @(40000, $cavalorn[0], $cavalorn[1], $cavalorn[2], 0, 1))
 $kill = @(, @($KillAt, "kill", $Kind, 0))
+if ($Mobs) {
+    # -Mobs: both go to the city market; the host takes from a chest, toggles a door, unlocks one;
+    # then the client takes from a chest
+    $market = @(8360, 330, -2800)   # next to a chest near the market (chest:413:14:-140)
+    $hostTp = @(, @(30000, $market[0], $market[1], $market[2], 0, 1))
+    $clientTp = @(, @(30000, ($market[0] + 150), $market[1], $market[2], 0, 1))
+    $kill = @(@(45000, "chestTake", "", 0), @(50000, "doorToggle", "", 0), @(55000, "unlock", "", 0))
+}
 Write-Config "$Root\G2A-1" "server" "Host" 3000 $hostTp $kill
-$extra = if ($ExtraOnClient) { @(@(50000, "spawn", $Kind, 0), @(51000, "spawn", $Kind, 0)) } else { @() }
+$extra = if ($Mobs) { @(@(70000, "chestTake", "", 0), @(71000, "doorToggle", "", 0)) } elseif ($ExtraOnClient) { @(@(50000, "spawn", $Kind, 0), @(51000, "spawn", $Kind, 0)) } else { @() }
 Write-Config "$Root\G2A-2" "client" "Friend" 8000 $clientTp $extra
 
 $procs = @()
@@ -51,4 +59,5 @@ foreach ($p in $procs) {
     if ($p.HasExited) { "copy $i exited early, code $($p.ExitCode)" }
     else { Stop-Process -Id $p.Id -Force; $p.WaitForExit(10000) | Out-Null }
 }
+if ($Mobs) { python -I "$PSScriptRoot\analyze_mobs.py" "$Root\G2A-1\System\GothicCoopTest.log" "$Root\G2A-2\System\GothicCoopTest.log"; return }
 python -I "$PSScriptRoot\analyze_world.py" "$Root\G2A-1\System\GothicCoopTest.log" "$Root\G2A-2\System\GothicCoopTest.log" $Kind
