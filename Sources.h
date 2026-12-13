@@ -33,6 +33,7 @@
 #include "DevMenu.cpp"
 #include "RewardShare.cpp"
 #include "SpawnShare.cpp"
+#include "WorldShare.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion

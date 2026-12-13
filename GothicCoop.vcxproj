@@ -1027,6 +1027,7 @@
     <ClInclude Include="DevMenu.cpp" />
     <ClInclude Include="RewardShare.cpp" />
     <ClInclude Include="SpawnShare.cpp" />
+    <ClInclude Include="WorldShare.cpp" />
     <ClInclude Include="MultiInstance.cpp" />
     <ClInclude Include="CoopSession.cpp" />
     <ClInclude Include="ReviveFriendLoop.cpp">

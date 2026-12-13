@@ -106,6 +106,7 @@ namespace GOTHIC_ENGINE {
         DevMenuLoop();
         RewardShareLoop();
         OrphanCleanupLoop();
+        WorldShareLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
@@ -284,6 +285,7 @@ namespace GOTHIC_ENGINE {
     void LoadEnd() {
         // a loaded game is the new common starting point; do not send its differences
         StorySyncHaveBaseline = false;
+        WorldShareReset();
         if (ServerThread || ClientThread) {
             Myself = new LocalNpc(player, MyselfId);
         }
