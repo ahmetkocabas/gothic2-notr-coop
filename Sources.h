@@ -32,6 +32,7 @@
 #include "DialogShare.cpp"
 #include "DevMenu.cpp"
 #include "RewardShare.cpp"
+#include "SpawnShare.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion
