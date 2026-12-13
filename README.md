@@ -34,8 +34,10 @@ two-client test bot. License: **AGPL-3.0** (same as upstream).
   quest log, both ways; a joining player gets the host's story state. See
   [docs/SHARED-STORY.md](docs/SHARED-STORY.md).
 
-**Not shared:** items and XP given by dialogs (they stay with the talker), chests and doors,
-NPC-against-NPC deaths, saves.
+**Rewards:** XP and items received during a dialog are given to every player (`"rewardMode"`,
+see Settings).
+
+**Not shared:** chests and doors, NPC-against-NPC deaths, saves.
 
 ## Install (every player)
 
@@ -71,6 +73,7 @@ NPC-against-NPC deaths, saves.
 | `broadcastDistance` | `4500` | cm around each player in which the host shares NPCs |
 | `spawnInsertRange`, `spawnRemoveRange` | `4500`, `5000` | cm around the local hero in which the engine keeps NPCs; the host can only share NPCs its game has loaded |
 | `dialogJoin` | `"key"` | `"key"` (watch another player's dialog with `dialogJoinKey`, default F6: subtitles, options and sound on your screen, you are moved next to the talker) or `"auto"` (shown without moving to players within `dialogJoinRange`, default 4000 cm) |
+| `rewardMode` | `"all"` | XP and items a player gets during a dialog (quest rewards): `"all"` every player gets the same, `"split"` items stay with the talker and the XP is divided between the players, `"off"` nothing is shared. Items bought in a trade are never shared |
 | `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana; places can be set with `devLocations` |
 
 ### NPC range
@@ -118,7 +121,6 @@ is skipped; the build does not need it.
 - If a client reaches an area before the host, its own copies of the NPCs there do not match
   the host's: monsters killed on the host can stay alive on the client.
 - Saves are per player; a host loading an older save does not rewind the clients.
-- Items and XP from dialogs stay with the talker.
 
 Code and documentation in this repo were written with the help of an AI assistant (Claude);
 commits say so.

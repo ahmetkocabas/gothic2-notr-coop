@@ -168,6 +168,20 @@ Bot dialogs: the bot used to send `EV_PROCESSINFOS` with the hero as target, whi
 information manager take the hero as its NPC; it now targets the NPC. Bot dialogs started after a
 client joined still never reach the first line (people are not affected).
 
+## 6e. Rewards (`RewardShare.cpp`, `"rewardMode"`)
+
+While a dialog is open the talker's game remembers the hero's XP and inventory; when it
+closes, the XP and the items gained (quest rewards given by `B_GivePlayerXP`,
+`CreateInvItems`, `B_GiveInvItems`) are sent as `SYNC_REWARD`. `"all"` (default): every other
+player gets the same XP (through the game's `B_GivePlayerXP`, so the message and level-ups
+work) and the same items. `"split"`: items stay with the talker, the XP is divided by the
+number of players and the talker gives back the others' part. Items from a dialog that opened
+the trade screen are not shared. Protocol 64.
+
+Bot test (host bot dialog with Xardas, 100 XP, 50 gold and 2 health potions given during it):
+`all` - the client got 100 XP and 52 items, both ended at 100 XP; `split` - the host kept
+50 XP, the client got 50 XP and no items.
+
 ## 6d. NPC range (measured)
 
 The engine keeps NPCs within `oCSpawnManager` insert/remove ranges of the local hero
