@@ -31,6 +31,7 @@
 #include "StorySync.cpp"
 #include "DialogShare.cpp"
 #include "DevMenu.cpp"
+#include "RewardShare.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion

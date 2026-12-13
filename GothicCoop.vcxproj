@@ -1025,6 +1025,7 @@
     <ClInclude Include="StorySync.cpp" />
     <ClInclude Include="DialogShare.cpp" />
     <ClInclude Include="DevMenu.cpp" />
+    <ClInclude Include="RewardShare.cpp" />
     <ClInclude Include="MultiInstance.cpp" />
     <ClInclude Include="CoopSession.cpp" />
     <ClInclude Include="ReviveFriendLoop.cpp">

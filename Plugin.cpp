@@ -1,4 +1,4 @@
-#include "resource.h"
+﻿#include "resource.h"
 
 namespace GOTHIC_ENGINE {
     void Game_Entry() {
@@ -104,6 +104,7 @@ namespace GOTHIC_ENGINE {
         StorySyncLoop();
         DialogShareLoop();
         DevMenuLoop();
+        RewardShareLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();

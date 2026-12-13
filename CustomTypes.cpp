@@ -29,6 +29,7 @@ namespace GOTHIC_ENGINE {
         DIALOG_LINE,
         DIALOG_END,
         DIALOG_CHOICES,
+        SYNC_REWARD,     // dialog/quest rewards (RewardShare.cpp)
     };
 
     struct PlayerHit
