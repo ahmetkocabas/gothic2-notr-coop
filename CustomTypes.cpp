@@ -25,6 +25,9 @@ namespace GOTHIC_ENGINE {
         SYNC_DROPITEM,
         SYNC_TAKEITEM,
         SYNC_STORY,      // shared story: script globals, told infos, quest log (StorySync.cpp)
+        DIALOG_START,    // shared dialogs (DialogShare.cpp)
+        DIALOG_LINE,
+        DIALOG_END,
     };
 
     struct PlayerHit

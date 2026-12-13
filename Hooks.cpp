@@ -341,6 +341,17 @@ namespace GOTHIC_ENGINE {
         return Ivk_oCWorld_RemoveVob(_this, vob);
     }
 
+    void DialogOnOutput(oCNpc* speaker, oCMsgConversation* msg); // DialogShare.cpp
+
+#if ENGINE >= Engine_G2
+    int __fastcall oCNpc_EV_Output(oCNpc*, void*, oCMsgConversation*);
+    CInvoke<int(__thiscall*)(oCNpc*, oCMsgConversation*)> Ivk_oCNpc_EV_Output(0x007576F0, &oCNpc_EV_Output);
+    int __fastcall oCNpc_EV_Output(oCNpc* _this, void* vtable, oCMsgConversation* msg) {
+        DialogOnOutput(_this, msg);
+        return Ivk_oCNpc_EV_Output(_this, msg);
+    }
+#endif
+
     void __fastcall zCModel_StartAni(zCModel*, void*, zCModelAni*, int);
 #if ENGINE >= Engine_G2
     CInvoke<void(__thiscall*)(zCModel*, zCModelAni*, int)> Ivk_zCModel_StartAni(0x0057B0C0, &zCModel_StartAni);

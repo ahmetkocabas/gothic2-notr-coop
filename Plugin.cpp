@@ -46,6 +46,19 @@ namespace GOTHIC_ENGINE {
             ConnectionPort = CoopConfig["port"].get<int>();
         }
 
+        // "broadcastDistance": how far around the host NPCs are shared (cm, default 4500).
+        // "spawnInsertRange" / "spawnRemoveRange": how far around the local hero the engine
+        // keeps NPCs in the world (cm). The host can only share NPCs that are in its world.
+        if (CoopConfig.contains("broadcastDistance")) {
+            BROADCAST_DISTANCE = CoopConfig["broadcastDistance"].get<int>();
+        }
+        if (CoopConfig.contains("spawnInsertRange")) {
+            oCSpawnManager::SetInsertRange(CoopConfig["spawnInsertRange"].get<float>());
+        }
+        if (CoopConfig.contains("spawnRemoveRange")) {
+            oCSpawnManager::SetRemoveRange(CoopConfig["spawnRemoveRange"].get<float>());
+        }
+
         if (CoopConfig.contains("bodyTextVarNr")) {
             MyBodyTextVarNr = CoopConfig["bodyTextVarNr"].get<int>();
         }
@@ -89,7 +102,8 @@ namespace GOTHIC_ENGINE {
         PacketProcessorLoop();
         AutoTestMark("PacketProcessorLoop");
         StorySyncLoop();
-        AutoTestMark("StorySyncLoop");
+        DialogShareLoop();
+        AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
         ReviveFriendLoop();

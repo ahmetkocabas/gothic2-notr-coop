@@ -1,6 +1,7 @@
 namespace GOTHIC_ENGINE {
     void StorySyncApply(json& e);      // StorySync.cpp
     void StorySyncOnPlayerJoined();    // StorySync.cpp
+    void DialogShareApply(json& e);    // DialogShare.cpp
 
     void ProcessCoopPacket(json e, ENetEvent packet) {
         auto id = e["id"].get<std::string>();
@@ -9,6 +10,10 @@ namespace GOTHIC_ENGINE {
         // story changes are not about one NPC and must not be lost while sync is paused
         if (type == SYNC_STORY) {
             StorySyncApply(e);
+            return;
+        }
+        if (type == DIALOG_START || type == DIALOG_LINE || type == DIALOG_END) {
+            DialogShareApply(e);
             return;
         }
         auto npcToSync = SyncNpcs.count(id.c_str()) ? SyncNpcs[id.c_str()] : NULL;

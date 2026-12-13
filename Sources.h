@@ -29,6 +29,7 @@
 #include "AutoTest.cpp"
 #include "StoryProbe.cpp"
 #include "StorySync.cpp"
+#include "DialogShare.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion
