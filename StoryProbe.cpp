@@ -344,7 +344,8 @@ namespace GOTHIC_ENGINE {
                 j["npcPos"] = AutoTestPos(npc);
                 j["assess"] = npc->AssessTalk_S(player);
                 // what the script's AI_ProcessInfos(self) does in ZS_Talk: the NPC opens its infos
-                auto msg = new oCMsgConversation(oCMsgConversation::EV_PROCESSINFOS, (zCVob*)player);
+                // target the NPC itself: with the hero as target the information manager took the hero as its NPC
+                auto msg = new oCMsgConversation(oCMsgConversation::EV_PROCESSINFOS, (zCVob*)npc);
                 npc->GetEM()->OnMessage(msg, player);
                 ProbeTalkActive = true;
                 ProbeTalkStartMs = elapsed;
@@ -368,6 +369,10 @@ namespace GOTHIC_ENGINE {
             j["event"] = "talk_choice";
             j["npc"] = ProbeTalkNpc;
             j["indexBye"] = infoMan.IndexBye;
+            j["imNpc"] = infoMan.Npc ? std::string(infoMan.Npc->GetInstanceName().ToChar()) : std::string("null");
+            j["imPlayer"] = infoMan.Player == player;
+            j["imFinished"] = (bool)infoMan.HasFinished();
+            j["session"] = ServerThread ? "server" : (ClientThread ? "client" : "none");
             // the infos the player can pick now, in menu order (EXIT, nr 999, comes last)
             auto im = ogame->GetInfoManager();
             // argument order is not documented: use whichever order yields infos

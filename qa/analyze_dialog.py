@@ -1,5 +1,5 @@
-"""Shared dialog run: did the host's talk work, did the client get start/lines/end, join and play them."""
-import json, sys
+"""Shared dialog run: what the talker sent and what the watcher got, showed and played."""
+import json, math, sys
 
 def load(p):
     with open(p, encoding="utf-8", errors="replace") as f:
@@ -10,19 +10,26 @@ ev = lambda log, *names: [e for e in log if e.get("event") in names]
 
 for e in ev(H, "talk_start", "talk_end"):
     print("host", e["event"], {k: e[k] for k in ("npc", "found", "ms", "timedOut") if k in e})
-picks = [c.get("pick") for c in ev(H, "talk_choice")]
-print("host picks:", picks[:8])
-sent = ev(H, "dialog_start_sent", "dialog_line_sent", "dialog_end_sent")
-print(f"host sent: start {len(ev(H, 'dialog_start_sent'))}, lines {len(ev(H, 'dialog_line_sent'))}, end {len(ev(H, 'dialog_end_sent'))}")
-for e in ev(H, "dialog_line_sent")[:6]:
-    print("   line", e.get("speaker"), e.get("name"), repr(e.get("text", ""))[:60])
-print(f"client got: start {len(ev(C, 'dialog_start_received'))}, lines {len(ev(C, 'dialog_line_received'))}, end {len(ev(C, 'dialog_end_received'))}")
-for e in ev(C, "dialog_joined"):
-    print("client joined:", {k: e[k] for k in ("npc", "found")})
-played = [e for e in ev(C, "dialog_line_received") if e.get("played")]
-nospeaker = [e for e in ev(C, "dialog_line_received") if e.get("joined") and not e.get("speakerFound")]
-print(f"client played {len(played)} lines; joined but speaker missing for {len(nospeaker)}")
+print("host picks:", [c.get("pick") for c in ev(H, "talk_choice")][:8])
+
+starts = ev(H, "dialog_start_sent")
+lines = ev(H, "dialog_line_sent")
+print(f"\nhost sent: start {len(starts)}, lines {len(lines)} ({sum(1 for l in lines if l.get('text'))} with subtitle, "
+      f"{sum(1 for l in lines if l.get('wav'))} with sound), choice lists {len(ev(H, 'dialog_choices_sent'))}, end {len(ev(H, 'dialog_end_sent'))}")
+for l in lines[:4]:
+    print(f"   {l.get('speaker')}: {l.get('text', '')[:70]!r}  [{l.get('wav')}]")
+for c in ev(H, "dialog_choices_sent")[:2]:
+    print("   choices:", c.get("items"))
+
+got = ev(C, "dialog_line_received")
+print(f"\nclient got: start {len(ev(C, 'dialog_start_received'))}, lines {len(got)}, "
+      f"choice lists {len(ev(C, 'dialog_choices_received'))}, end {len(ev(C, 'dialog_end_received'))}")
+for j in ev(C, "dialog_joined"):
+    talker = [e for e in H if e.get("event") == "state" and abs(e["wall"] - j["wall"]) < 1000]
+    d = math.dist(j["at"], talker[0]["me"]) / 100 if talker else float("nan")
+    print(f"client joined next to the talker: {d:.1f} m away")
+watched = [g for g in got if g.get("watching")]
+print(f"client showed {sum(1 for g in watched if g.get('hasText'))} subtitled lines, played {sum(1 for g in watched if g.get('played'))} sounds "
+      f"(of {len(watched)} lines while watching)")
 st = [e for e in C if e.get("event") == "state"]
-talking = sum(1 for e in st if e.get("talking"))
-print(f"client samples in dialog camera: {talking}")
-print("story sync:", f"host sent {len(ev(H, 'story_sent'))}, client applied {len(ev(C, 'story_applied'))}")
+print(f"client still moving freely: hp {st[-1]['hp'] if st else '-'}, exceptions {len(ev(C, 'exception'))}, stuck {len(ev(C, 'main_thread_stuck'))}")

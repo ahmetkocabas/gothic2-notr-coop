@@ -34,6 +34,8 @@ namespace GOTHIC_ENGINE {
     static int AutoTestLoadSave = 0;          // "loadSave": slot to load right after the start
     static bool AutoTestSaveLoaded = false;
     static bool AutoTestJoinDialogs = false;   // "joinDialogs": true joins every remote dialog
+    static bool AutoTestDevTour = false;       // "devMenuTour": true (DevMenu.cpp)
+    void DevMenuTourForTest();
     void DialogJoinNowForTest();               // DialogShare.cpp
     static int AutoTestFrames = 0;
 
@@ -71,6 +73,7 @@ namespace GOTHIC_ENGINE {
             AutoTestReportEveryMs = c.value("reportEveryMs", 1000);
             AutoTestLoadSave = c.value("loadSave", 0);
             AutoTestJoinDialogs = c.value("joinDialogs", false);
+            AutoTestDevTour = c.value("devMenuTour", false);
             if (c.contains("teleports")) {
                 for (auto& tp : c["teleports"]) {
                     AutoTestTeleports.push_back({ tp[0].get<float>(), tp[1].get<float>(), tp[2].get<float>(), tp[3].get<float>(), tp.size() > 4 ? tp[4].get<float>() : 0.f, tp.size() > 5 ? tp[5].get<float>() : 0.f });
@@ -223,6 +226,9 @@ namespace GOTHIC_ENGINE {
         StoryProbeLoop(elapsed, AutoTestSessionStarted);
         if (AutoTestJoinDialogs) {
             DialogJoinNowForTest();
+        }
+        if (AutoTestDevTour && elapsed > 5000) {
+            DevMenuTourForTest();
         }
 
         if (AutoTestHolding) {

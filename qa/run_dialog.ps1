@@ -1,7 +1,7 @@
-# Shared dialog run: both copies load a save; the client moves 25 m away from Xardas after it
-# joins, the host talks to Xardas, the client bot joins the dialog ("joinDialogs") and should
-# receive and play the lines. qa\analyze_dialog.py reads both logs.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 120, [int]$ClientAway = 2500,
+# Shared dialog run: both copies load a save; the host talks to Xardas (by default at 20 s, before
+# the client joins: bots cannot open a dialog once a client is connected), the client joins, gets
+# the running dialog announced, joins it ("joinDialogs") and should show and play the lines. qa\analyze_dialog.py reads both logs.
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 120, [int]$ClientAway = 0, [int]$HostTalkAt = 20000,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 
@@ -30,7 +30,7 @@ foreach ($n in 1, 2) {
     Remove-Item "$sys\GothicCoopTest.log", "$sys\GothicCoopStory.json" -ErrorAction SilentlyContinue
 }
 $away = @(, @(15000, $ClientAway, 0, 0, 0, 0))
-Write-Config "$Root\G2A-1" "server" "Host" 3000 @(, @(45000, "NONE_100_XARDAS", 3)) @() $false
+Write-Config "$Root\G2A-1" "server" "Host" 3000 @(, @($HostTalkAt, "NONE_100_XARDAS", 3)) @() $false
 # (no $( ) around the teleport list: PowerShell would flatten the nested array)
 if ($ClientAway -le 0) { $away = @() }
 Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() $away $true
