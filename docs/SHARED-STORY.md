@@ -231,7 +231,7 @@ and both copies ended with the same two goblins.
 
 Chests (`oCMobContainer`) and doors (`oCMobDoor`) are static world objects: both copies index
 them with `SearchVobListByClass` (159 chests and 190 doors in NEWWORLD) and identify them by
-kind and position rounded to 20 cm. Every second each copy compares the chests and doors within
+kind and position rounded to 20 cm. Four times a second each copy compares the chests and doors within
 15 m of its hero (door state, `locked`, chest `containList`) with its baseline and sends changes
 as `WORLD_MOB`; the receiver sets the state (`SendStateChange`, so the door swings), the lock and
 the chest contents (removing and creating items), wherever the object is. Protocol 65.

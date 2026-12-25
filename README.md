@@ -82,7 +82,7 @@ see Settings).
 | `worldSync` | `true` | Chests (contents, lock) and doors (open/closed, lock) are shared: what one player takes from a chest is gone for everybody |
 | `sharedSaves` | `true` | When the host saves, every player saves into the same slot; when the host loads a slot, everybody loads it (each keeps their own hero) |
 | `rewardMode` | `"all"` | XP and items a player gets during a dialog (quest rewards): `"all"` every player gets the same, `"split"` items stay with the talker and the XP is divided between the players, `"off"` nothing is shared. Items bought in a trade are never shared |
-| `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana; places can be set with `devLocations` |
+| `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana, S / K go to the nearest chest / door (again: the next one), U unlocks the nearest locked chest or door, Y / L save into / load the slot `devSaveSlot` (default 6); places can be set with `devLocations` |
 
 ### NPC range
 

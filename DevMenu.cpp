@@ -1,6 +1,6 @@
 namespace GOTHIC_ENGINE {
     // Developer menu for testing: F7 opens a list of places; 1-9 teleports there, 0 refills
-    // hit points and mana. Off unless "devMenu": true. Other players see the teleport through
+    // hit points and mana, S / K go to the nearest chest / door. Off unless "devMenu": true. Other players see the teleport through
     // the normal position sync. Places can be replaced with
     //   "devLocations": [["City market", "NW_CITY_MERCHANT_TEMPLE_PLACE_01"], ...]  (waypoint names)
     // "devMenuKey" changes the key. Note: the number keys also reach the game (weapon slots).
@@ -21,12 +21,21 @@ namespace GOTHIC_ENGINE {
         { "Pass to the Valley",   "NW_PASS_01" },
     };
     static const int DevNumberKeys[10] = { KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9 };
+    std::string WorldTeleportNearForDev(bool chest, int n, const zVEC3& from);
+    json WorldPokeForTest(const std::string& what);
+    // S / K: nearest chest / door; pressed again within 60 s: the next one from the same start
+    static int DevMobKind = -1;
+    static int DevMobNext = 0;
+    static zVEC3 DevMobFrom;
+    static long long DevMobLastMs = 0;
+    static int DevSaveSlot = 6;
     static std::string DevLastMessage;
     static long long DevLastMessageMs = 0;
 
     static void DevReadConfig() {
         DevConfigRead = true;
         DevEnabled = CoopConfig.value("devMenu", false);
+        DevSaveSlot = CoopConfig.value("devSaveSlot", 6);
         if (CoopConfig.contains("devMenuKey")) {
             DevKey = ReadConfigKey("devMenuKey", "KEY_F7");
         }
@@ -107,6 +116,45 @@ namespace GOTHIC_ENGINE {
                     return;
                 }
             }
+            for (int kind = 0; kind < 2; kind++) {
+                if (zinput->KeyToggled(kind == 0 ? KEY_S : KEY_K)) {
+                    if (DevMobKind != kind || CurrentMs - DevMobLastMs > 60000) {
+                        DevMobKind = kind;
+                        DevMobNext = 0;
+                        DevMobFrom = player->GetPositionWorld();
+                    }
+                    DevMobLastMs = CurrentMs;
+                    DevSay(WorldTeleportNearForDev(kind == 0, DevMobNext++, DevMobFrom));
+                    DevOpen = false;
+                    return;
+                }
+            }
+            // the same save/load the game menu does (with "sharedSaves" the host's goes to everybody);
+            // for test copies started with -nomenu, where Esc quits instead of opening the menu
+            if (zinput->KeyToggled(KEY_Y)) {
+                DevOpen = false;
+                ogame->WriteSavegame(DevSaveSlot, TRUE);
+                DevSay("Saved into slot " + std::to_string(DevSaveSlot));
+                return;
+            }
+            if (zinput->KeyToggled(KEY_L)) {
+                DevOpen = false;
+                std::string path = std::string(GothicExeFolderPath) + "\\..\\Saves\\savegame" + std::to_string(DevSaveSlot) + "\\SAVEDAT.SAV";
+                if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                    DevSay("No save in slot " + std::to_string(DevSaveSlot) + " yet (Y saves)");
+                    return;
+                }
+                DevSay("Loading slot " + std::to_string(DevSaveSlot));
+                ogame->LoadSavegame(DevSaveSlot, TRUE);
+                return;
+            }
+            if (zinput->KeyToggled(KEY_U)) {
+                auto r = WorldPokeForTest("unlock");
+                DevSay(r.value("done", false) ? "Unlocked (" + r.value("mob", std::string()) + "), the others see it unlocked too"
+                    : std::string("Nothing locked within 15 m"));
+                DevOpen = false;
+                return;
+            }
             if (zinput->KeyToggled(DevNumberKeys[0])) {
                 player->SetAttribute(NPC_ATR_HITPOINTS, player->GetAttribute(NPC_ATR_HITPOINTSMAX));
                 player->SetAttribute(NPC_ATR_MANA, player->GetAttribute(NPC_ATR_MANAMAX));
@@ -126,9 +174,17 @@ namespace GOTHIC_ENGINE {
             }
             y += 250;
             screen->Print(300, y, zSTRING("0  Refill hit points and mana"));
+            y += 250;
+            screen->Print(300, y, zSTRING("S  Nearest chest (again: the next one)"));
+            y += 250;
+            screen->Print(300, y, zSTRING("K  Nearest door (again: the next one)"));
+            y += 250;
+            screen->Print(300, y, zSTRING("U  Unlock the nearest locked chest or door (15 m)"));
+            y += 250;
+            screen->Print(300, y, zSTRING(("Y  Save into slot " + std::to_string(DevSaveSlot) + "    L  Load slot " + std::to_string(DevSaveSlot)).c_str()));
             screen->SetFont(font);
         }
-        else if (!DevLastMessage.empty() && CurrentMs - DevLastMessageMs < 3000) {
+        else if (!DevLastMessage.empty() && CurrentMs - DevLastMessageMs < 6000) {
             screen->Print(300, 1200, zSTRING(DevLastMessage.c_str()));
         }
     }

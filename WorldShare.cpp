@@ -2,7 +2,7 @@ namespace GOTHIC_ENGINE {
     // Chests and doors: what one player changes reaches the others.
     //
     // Chests (oCMobContainer) and doors (oCMobDoor) are static world objects, so every copy has
-    // them at the same place; they are identified by kind and rounded position. Every second each
+    // them at the same place; they are identified by kind and rounded position. Four times a second each
     // copy compares the chests and doors within 15 m of its hero with what it last knew (door
     // open/closed, locked, chest contents) and sends the changes (WORLD_MOB). The receiver applies
     // them wherever the object is and takes them into its own baseline, so nothing echoes.
@@ -35,6 +35,37 @@ namespace GOTHIC_ENGINE {
         return buf;
     }
 
+    static std::string WorldVisualName(zCVob* vob) {
+        auto visual = vob->GetVisual();
+        return visual ? std::string(visual->GetVisualName().Upper().ToChar()) : std::string();
+    }
+
+    // Changes a door or chest to another state the way it looks when a player uses it: the state
+    // itself plus the object's own animation (SendStateChange alone leaves the door standing as it
+    // was, so the next player's click played the opposite swing). Returns the animation played.
+    static std::string WorldChangeMobState(oCMobInter* mob, int to) {
+        int from = mob->state;
+        mob->SendStateChange(from, to);
+        mob->state = to;
+        auto model = zDYNAMIC_CAST<zCModel>(mob->GetVisual());
+        if (!model) {
+            return "no model";
+        }
+        char names[2][32];
+        sprintf_s(names[0], "T_S%d_2_S%d", from, to);
+        sprintf_s(names[1], "S_S%d", to);
+        for (auto name : names) {
+            int ani = model->GetAniIDFromAniName(zSTRING(name));
+            if (ani >= 0) {
+                // a sleeping object does not advance its animations (nobody is using it here)
+                mob->SetSleeping(FALSE);
+                model->StartAni(ani, 0);
+                return name;
+            }
+        }
+        return "no animation";
+    }
+
     static void WorldIndex() {
         WorldMobs.clear();
         WorldBaseline.clear();
@@ -46,11 +77,17 @@ namespace GOTHIC_ENGINE {
         }
         zCArray<zCVob*> doors;
         world->SearchVobListByClass(oCMobDoor::classDef, doors, &world->globalVobTree);
+        int doorCount = 0;
         for (int i = 0; i < doors.GetNum(); i++) {
+            // the search also returns other interactive objects such as beds: only real doors
+            if (!doors[i] || doors[i]->_GetClassDef() != oCMobDoor::classDef || WorldVisualName(doors[i]).find("BED") != std::string::npos) {
+                continue;
+            }
             WorldMobs[WorldMobId("door", doors[i])] = (oCMobInter*)doors[i];
+            doorCount++;
         }
         WorldIndexed = true;
-        WorldTestLog(json({ { "event", "world_indexed" }, { "chests", found.GetNum() }, { "doors", doors.GetNum() } }));
+        WorldTestLog(json({ { "event", "world_indexed" }, { "chests", found.GetNum() }, { "doors", doorCount }, { "doorsFound", doors.GetNum() } }));
     }
 
     static bool WorldIsChest(const std::string& id) {
@@ -89,7 +126,7 @@ namespace GOTHIC_ENGINE {
         if (!WorldIndexed) {
             WorldIndex();
         }
-        if (CurrentMs - WorldLastCheckMs < 1000) {
+        if (CurrentMs - WorldLastCheckMs < 250) {
             return;
         }
         WorldLastCheckMs = CurrentMs;
@@ -210,9 +247,7 @@ namespace GOTHIC_ENGINE {
         auto mob = found->second;
         int state = e.value("state", mob->state);
         if (mob->state != state) {
-            // the object's own state change: plays its animation (door swings open or closed)
-            mob->SendStateChange(mob->state, state);
-            mob->state = state;
+            t["ani"] = WorldChangeMobState(mob, state);
         }
         ((oCMobLockable*)mob)->locked = e.value("locked", 0) ? 1 : 0;
         if (WorldIsChest(id) && e.contains("items")) {
@@ -276,8 +311,7 @@ namespace GOTHIC_ENGINE {
         }
         else if (what == "doorToggle") {
             int to = mob->state == 0 ? 1 : 0;
-            mob->SendStateChange(mob->state, to);
-            mob->state = to;
+            r["ani"] = WorldChangeMobState(mob, to);
             r["state"] = to;
         }
         else if (what == "unlock") {
@@ -285,5 +319,44 @@ namespace GOTHIC_ENGINE {
         }
         r["done"] = true;
         return r;
+    }
+
+    // developer menu (DevMenu.cpp): puts the hero where one uses the n-th nearest chest or door
+    // (nearest to 'from'); returns a line for the screen
+    std::string WorldTeleportNearForDev(bool chest, int n, const zVEC3& from) {
+        if (!WorldIndexed) {
+            WorldIndex();
+        }
+        std::vector<std::pair<float, std::pair<std::string, oCMobInter*>>> list;
+        for (auto& m : WorldMobs) {
+            if (m.second && WorldIsChest(m.first) == chest) {
+                list.push_back({ (m.second->GetPositionWorld() - from).Length(), m });
+            }
+        }
+        if (list.empty()) {
+            return chest ? "No chest in this world" : "No door in this world";
+        }
+        std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first < b.first; });
+        auto& pick = list[n % list.size()];
+        auto mob = pick.second.second;
+        auto mp = mob->GetPositionWorld();
+        auto opt = mob->SearchFreePosition(player, 100000.f);
+        zVEC3 target = opt ? opt->trafo.GetTranslation() : mp + mob->GetAtVectorWorld() * 120.f;
+        player->SetCollDet(FALSE);
+        player->SetPositionWorld(zVEC3(target[0], target[1] + 50.f, target[2]));
+        player->SetCollDet(TRUE);
+        zVEC3 look = mp - target;
+        look[1] = 0;
+        if (look.Length() > 1.f) {
+            player->SetHeadingAtWorld(look.Normalize());
+        }
+        auto now = WorldRead(pick.second.first, mob);
+        char buf[200];
+        sprintf_s(buf, "%s %d (%.0f m away): %s%s", chest ? "Chest" : "Door", (int)(n % list.size()) + 1, pick.first / 100.f,
+            chest ? (std::to_string(now.items.size()) + " kinds of items").c_str() : (now.state ? "open" : "closed"),
+            now.locked ? ", locked" : "");
+        WorldTestLog(json({ { "event", "dev_mob_teleport" }, { "id", pick.second.first }, { "free", opt != NULL }, { "visual", WorldVisualName(mob) },
+            { "me", { (int)target[0], (int)target[1], (int)target[2] } } }));
+        return buf;
     }
 }
