@@ -1029,6 +1029,7 @@
     <ClInclude Include="SpawnShare.cpp" />
     <ClInclude Include="WorldShare.cpp" />
     <ClInclude Include="SaveShare.cpp" />
+    <ClInclude Include="TimeShare.cpp" />
     <ClInclude Include="MultiInstance.cpp" />
     <ClInclude Include="CoopSession.cpp" />
     <ClInclude Include="ReviveFriendLoop.cpp">

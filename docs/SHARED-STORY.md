@@ -256,6 +256,21 @@ then moved 20 m and set a quest variable (which story sync passed to the host); 
 slot 6, the client loaded it as well and was back 0.1 m from where it had saved, and the quest
 variable was 0 again on both; no shared global differed.
 
+## 6i. Sleeping and the time of day (`TimeShare.cpp`, `"timeShare"`)
+
+The host used to send its hour and minute once a minute and everybody followed it, so a friend
+who slept until the evening was set back to the host's morning within a minute, and the day
+number was never shared. Now every copy watches its own game time. When it moves by more than
+8 game minutes within a quarter of a second (a sleep, or anything else that skips time) and
+then comes to rest for 1.5 s, the copy sends day, hour and minute (`TIME_SET`); the host applies
+a friend's time and the other friends get it through the relay. Receivers restart the NPC
+routines, so everybody walks to the right place for the new time. While a jump is going on the
+host's regular time packet is ignored, and applying that packet is not reported as a jump.
+Protocol 67.
+
+Bot test (`qa/run_time.ps1`): the client jumps to 20:00 of the next day, then the host to 06:00
+of the following day; both copies showed the same day and time within a game minute each time.
+
 ## 7. Other findings
 
 - `RemoteNpc` allocates a new `zVEC3` for every position packet and never frees the old one

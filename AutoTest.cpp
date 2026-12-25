@@ -247,6 +247,7 @@ namespace GOTHIC_ENGINE {
             j["ping"] = CurrentPing;
             j["me"] = AutoTestPos(player);
             j["hp"] = player->GetAttribute(NPC_ATR_HITPOINTS);
+            { int td, th, tm; ogame->GetTime(td, th, tm); j["time"] = { td, th, tm }; }
             j["talking"] = IsPlayerTalkingWithAnybody();
             j["syncNpcs"] = (int)SyncNpcs.size();
             j["broadcastNpcs"] = (int)BroadcastNpcs.size();

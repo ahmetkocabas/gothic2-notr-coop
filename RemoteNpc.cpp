@@ -633,10 +633,11 @@ namespace GOTHIC_ENGINE {
         }
 
         void UpdateTime(json update) {
-            if (!IsPlayerTalkingWithAnybody()) {
+            if (!IsPlayerTalkingWithAnybody() && !TimeShareBusy()) {
                 auto h = update["h"].get<int>();
                 auto m = update["m"].get<int>();
                 ogame->GetWorldTimer()->SetTime(h, m);
+                TimeShareNoteApplied();   // the host's regular time is not a sleep
             }
         }
 

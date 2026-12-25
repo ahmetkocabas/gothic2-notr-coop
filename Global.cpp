@@ -1,5 +1,5 @@
 namespace GOTHIC_ENGINE {
-    const int COOP_VERSION = 66;
+    const int COOP_VERSION = 67;
     const int COOP_MAGIC_NUMBER = 1337;
     int BROADCAST_DISTANCE = 4500;
 
@@ -64,6 +64,8 @@ namespace GOTHIC_ENGINE {
     static std::map<string, oCNpc*> PlayerNameToNpc;
 
     static std::map<string, oCNpc*> KilledByPlayerNpcNames;
+    bool TimeShareBusy();         // TimeShare.cpp
+    void TimeShareNoteApplied();  // TimeShare.cpp
     void WorldTestLog(json j);   // SpawnShare.cpp: writes to the autotest log when it is on
 
     static SafeQueue<json> ReadyToSendJsons;

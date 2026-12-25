@@ -34,6 +34,7 @@ namespace GOTHIC_ENGINE {
         COOP_SAVE,       // shared saves (SaveShare.cpp)
         COOP_LOAD,
         STORY_RESYNC,
+        TIME_SET,        // time and day after a sleep (TimeShare.cpp)
     };
 
     struct PlayerHit

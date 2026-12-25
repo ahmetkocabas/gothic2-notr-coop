@@ -22,7 +22,8 @@ namespace GOTHIC_ENGINE {
     // "pokes": [[ms, "told", "DIA_X"], [ms, "int", "NAME", 5]]: a story change made by the bot, to
     // test the client-to-host direction of story sync without a dialog
     static std::vector<json> ProbePokes;
-    json WorldPokeForTest(const std::string& what);   // WorldShare.cpp
+    json WorldPokeForTest(const std::string& what);
+    json TimeSetForTest(int hour);                    // TimeShare.cpp   // WorldShare.cpp
     static size_t ProbeNextPoke = 0;
     static size_t ProbeNextTalk = 0;
     static bool ProbeTalkActive = false;
@@ -485,6 +486,10 @@ namespace GOTHIC_ENGINE {
                     }
                     j["done"] = true;
                     j["me"] = AutoTestPos(player);
+                }
+                else if (kind == "settime") {
+                    j["time"] = TimeSetForTest(p[3].get<int>());
+                    j["done"] = true;
                 }
                 else if (kind == "chestTake" || kind == "doorToggle" || kind == "unlock") {
                     j["world"] = WorldPokeForTest(kind);
