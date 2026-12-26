@@ -268,8 +268,9 @@ routines, so everybody walks to the right place for the new time. While a jump i
 host's regular time packet is ignored, and applying that packet is not reported as a jump.
 Protocol 67.
 
-Bot test (`qa/run_time.ps1`): the client jumps to 20:00 of the next day, then the host to 06:00
-of the following day; both copies showed the same day and time within a game minute each time.
+Bot test (`qa/run_time.ps1`): the client sleeps until 20:00, later the host until 08:00 of the
+next day, both through `PC_Sleep`, the script function behind the bed menu. Both copies showed the
+same day and time within a game minute, 6 s and again 70 s after each sleep.
 
 ## 7. Other findings
 

@@ -487,6 +487,21 @@ namespace GOTHIC_ENGINE {
                     j["done"] = true;
                     j["me"] = AutoTestPos(player);
                 }
+                else if (kind == "sleep") {
+                    // the script function behind the bed menu ("sleep until evening" = PC_Sleep(20))
+                    int index = parser->GetIndex("PC_SLEEP");
+                    int d, h, m;
+                    ogame->GetTime(d, h, m);
+                    json from = { d, h, m };
+                    if (index >= 0) {
+                        parser->SetInstance("SELF", player);
+                        parser->SetInstance("HERO", player);
+                        parser->CallFunc(index, p[3].get<int>());
+                    }
+                    ogame->GetTime(d, h, m);
+                    j["time"] = { { "from", from }, { "to", { d, h, m } } };
+                    j["done"] = index >= 0;
+                }
                 else if (kind == "settime") {
                     j["time"] = TimeSetForTest(p[3].get<int>());
                     j["done"] = true;

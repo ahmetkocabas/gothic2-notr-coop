@@ -1,7 +1,8 @@
-# Shared time run (sleeping): both copies load a save; at 40 s the CLIENT jumps the time to 20:00 of the
-# next day (what the end of a sleep does), at 80 s the HOST jumps to 06:00 of the following day. After
-# each jump both copies must show the same day and time. qa\analyze_time.py reads both logs.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 115,
+# Shared time run (sleeping): both copies load a save; at 40 s the CLIENT sleeps until 20:00, at
+# 140 s the HOST sleeps until 08:00 of the next day (PC_Sleep, the script function behind the bed menu).
+# Both copies must show the same day and time 6 s later, and still 70 s later (the host sends its
+# regular time once a minute, which used to undo a friend's sleep). qa\analyze_time.py reads both logs.
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 235,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 
@@ -29,8 +30,8 @@ foreach ($n in 1, 2) {
     Copy-Item $Dll "$sys\Autorun\GothicCoop.dll" -Force
     Remove-Item "$sys\GothicCoopTest.log", "$sys\GothicCoopStory.json" -ErrorAction SilentlyContinue
 }
-Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(, @(80000, "settime", "", 6))
-Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(, @(40000, "settime", "", 20))
+Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(, @(140000, "sleep", "", 8))
+Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(, @(40000, "sleep", "", 20))
 
 $procs = @()
 $procs += Start-Process "$Root\G2A-1\System\Gothic2.exe" -ArgumentList "-nomenu" -WorkingDirectory "$Root\G2A-1\System" -PassThru
