@@ -32,11 +32,15 @@ namespace GOTHIC_ENGINE {
 
     static std::vector<std::string> StoryIgnoreExact = {
         "ZSTALKBUGFIX",               // AI state bookkeeping
+        "CURRENTLEVEL",               // the world this copy is in
         "BELIARWEAPNEXTLVL", "BELIARNEXTDAMAGECHANCE", "BELIARWEAPCURRENTLVL", // the hero's Claw of Beliar
     };
     static std::vector<std::string> StoryIgnorePrefix = {
         "PLAYER_TALENT",              // learned skills of this hero
         "PLAYER_MOBSI",               // what this hero is doing at a workbench or shrine
+        // "this world already got its monsters for chapter n": every copy populates its own world,
+        // so taking over another copy's flag would leave this one without them
+        "ENTERNW_KAPITEL", "ENTEROW_KAPITEL", "ENTERADW_KAPITEL", "ENTERDI_KAPITEL",
     };
 
     static bool StoryIgnored(const std::string& name) {
@@ -223,7 +227,50 @@ namespace GOTHIC_ENGINE {
         StorySyncTestLog(t);
     }
 
+    // Another player's dialog started a new chapter. The script function that starts it shows the
+    // chapter screen and adds the chapter's monsters to the current world; copying the chapter
+    // number alone would skip both, so this copy runs the function too.
+    static int StoryChapterPending = 0;
+
+    static void StoryRunPendingChapter() {
+        if (!StoryChapterPending || IsPlayerTalkingWithAnybody()) {
+            return;
+        }
+        int chapter = StoryChapterPending;
+        StoryChapterPending = 0;
+        auto now = parser->GetSymbol("KAPITEL");
+        auto level = parser->GetSymbol("CURRENTLEVEL");
+        int func = parser->GetIndex("B_KAPITELWECHSEL");
+        if (!now || !level || func < 0 || now->single_intdata >= chapter) {
+            return;
+        }
+        parser->SetInstance("SELF", player);
+        parser->SetInstance("OTHER", player);
+        parser->SetInstance("HERO", player);
+        parser->CallFunc(func, chapter, level->single_intdata);
+        // the other copy ran the same function: nothing of this is news to it
+        for (size_t i = 0; i < StoryInts.size(); i++) {
+            StoryIntBase[i] = StoryReadInt(StoryInts[i]);
+        }
+        StorySyncTestLog(json({ { "event", "chapter_started_here" }, { "chapter", chapter }, { "level", level->single_intdata } }));
+    }
+
+    static void StorySyncStep();
+
     void StorySyncLoop() {
+        StorySyncStep();
+        if (StorySyncHaveBaseline && StoryChapterPending && !IsLoadingLevel && player) {
+            StoryRunPendingChapter();
+        }
+    }
+
+    // send now what the next step would send
+    void StorySyncFlush() {
+        StorySyncLastMs = 0;
+        StorySyncStep();
+    }
+
+    static void StorySyncStep() {
         if (!StorySyncConfigRead) {
             StorySyncReadConfig();
         }
@@ -329,6 +376,10 @@ namespace GOTHIC_ENGINE {
                     continue;
                 }
                 int value = item.value().get<int>();
+                if (item.key() == "KAPITEL" && !e.value("full", false) && value > StoryReadInt(StoryInts[found->second])) {
+                    StoryChapterPending = value;
+                    continue;
+                }
                 StoryWriteInt(StoryInts[found->second], value);
                 StoryIntBase[found->second] = value;
                 intsApplied++;

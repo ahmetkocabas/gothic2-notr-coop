@@ -1,15 +1,15 @@
-# World change run (saved game, chapter 1). What happens today when a chapter starts and when the
-# players change worlds one after the other. Host clock: 25 s chapter 2 starts on the host; 45 s
-# the host goes to the Valley of Mines; 60 s it stands, there, at the friend's coordinates in
-# Khorinis; 75 s back to the start point. Friend clock (about 12 s behind): 68 s follows; 90 s goes
-# back to Khorinis, and the host (105 s) too. qa\analyze_level.py reads both logs.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 140,
+# World change run (saved game, chapter 1). Default: travelling together. The host starts chapter 2
+# (25 s) and the friend chapter 3 (its 28 s); the host goes to the Valley of Mines (55 s) and the
+# friend must follow; the friend goes back to Khorinis (its 70 s) and the host must follow.
+# -Separate turns "travelTogether" off and lets them go one after the other: shows the ghosts.
+# qa\analyze_level.py reads both logs.
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 105, [switch]$Separate,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 
 function Write-Config($dir, $role, $nick, $startAfter, $teleports, $pokes) {
     $cfg = [ordered]@{
-        server = "127.0.0.1"; port = 1234; nickname = $nick; upnp = $false; storySync = $true; sharedSaves = $true; timeShare = $true
+        server = "127.0.0.1"; port = 1234; nickname = $nick; upnp = $false; storySync = $true; sharedSaves = $true; timeShare = $true; travelTogether = (-not $Separate)
         playersDamageMultipler = 100; npcsDamageMultipler = 100
         toggleGameLogKey = "KEY_P"; toggleGameStatsKey = "KEY_O"
         startServerKey = "KEY_F1"; startConnectionKey = "KEY_F2"
@@ -33,8 +33,15 @@ foreach ($n in 1, 2) {
 }
 $valley = "OLDWORLD\OLDWORLD.ZEN|START_OW_ORETRAIL"
 $khorinis = "NEWWORLD\NEWWORLD.ZEN|START_NW_ORETRAIL_OW"
-Write-Config "$Root\G2A-1" "server" "Host" 3000 @(@(60000, 29912, 5246, -15710, 1, 1), @(75000, 0, 0, 0)) @(@(25000, "chapter", "", 2), @(45000, "changelevel", $valley, 0), @(105000, "changelevel", $khorinis, 0))
-Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(@(68000, "changelevel", $valley, 0), @(90000, "changelevel", $khorinis, 0))
+if ($Separate) {
+    $Seconds = 140
+    Write-Config "$Root\G2A-1" "server" "Host" 3000 @(@(60000, 29912, 5246, -15710, 1, 1), @(75000, 0, 0, 0)) @(@(25000, "chapter", "", 2), @(45000, "changelevel", $valley, 0), @(105000, "changelevel", $khorinis, 0))
+    Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(@(68000, "changelevel", $valley, 0), @(90000, "changelevel", $khorinis, 0))
+}
+else {
+    Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(@(25000, "chapter", "", 2), @(55000, "changelevel", $valley, 0))
+    Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(@(28000, "chapter", "", 3), @(70000, "changelevel", $khorinis, 0))
+}
 
 $procs = @()
 $procs += Start-Process "$Root\G2A-1\System\Gothic2.exe" -ArgumentList "-nomenu" -WorkingDirectory "$Root\G2A-1\System" -PassThru

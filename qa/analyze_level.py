@@ -10,8 +10,9 @@ t0 = min(e["wall"] for e in H if "wall" in e)
 for label, log in (("host", H), ("friend", C)):
     print("==", label)
     for e in log:
-        if e.get("event") in ("poke", "teleport", "exception", "exit_process", "main_thread_stuck", "story_applied", "story_sent", "story_sent_full"):
-            x = {k: e[k] for k in ("kind", "name", "done", "code", "at", "full") if k in e}
+        if e.get("event") in ("poke", "teleport", "exception", "exit_process", "main_thread_stuck", "story_applied", "story_sent", "story_sent_full",
+                              "level_change_sent", "level_change_received", "level_changed", "chapter_started_here"):
+            x = {k: e[k] for k in ("kind", "name", "done", "code", "at", "full", "level", "follow", "following", "chapter") if k in e}
             if e["event"] == "story_sent":
                 x["ints"] = dict(list(e.get("ints", {}).items())[:12])
             w = e.get("wall")
@@ -51,3 +52,9 @@ for w in range(t0, end, 5000):
             blind += not body
 print(f"\nin different worlds but a body of the other player was shown nearby: {ghost} samples")
 print(f"in the same world and close to each other: {both} samples, other player missing in {blind}")
+
+apart = [abs(a["wall"] - t0) // 1000 for a in SH for b in [min(SC, key=lambda e: abs(e["wall"] - a["wall"]))]
+         if a["world"] != b["world"] and abs(a["wall"] - b["wall"]) < 700]
+a, b = SH[-1], SC[-1]
+print(f"seconds spent in different worlds: {len(apart)}")
+print(f"at the end: {short(a['world'])} / {short(b['world'])}, NPCs {a['worldNpcs']} / {b['worldNpcs']}")

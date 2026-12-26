@@ -7,6 +7,7 @@ namespace GOTHIC_ENGINE {
     void WorldShareApply(json& e);     // WorldShare.cpp
     void SaveShareApply(json& e);      // SaveShare.cpp
     void TimeShareApply(json& e);      // TimeShare.cpp
+    void LevelShareApply(json& e);     // LevelShare.cpp
 
     void ProcessCoopPacket(json e, ENetEvent packet) {
         auto id = e["id"].get<std::string>();
@@ -19,6 +20,10 @@ namespace GOTHIC_ENGINE {
         }
         if (type == COOP_SAVE || type == COOP_LOAD || type == STORY_RESYNC) {
             SaveShareApply(e);
+            return;
+        }
+        if (type == LEVEL_CHANGE) {
+            LevelShareApply(e);
             return;
         }
         if (type == TIME_SET) {

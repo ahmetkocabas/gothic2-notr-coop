@@ -108,6 +108,7 @@ namespace GOTHIC_ENGINE {
         OrphanCleanupLoop();
         WorldShareLoop();
         TimeShareLoop();
+        LevelShareLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
@@ -288,6 +289,7 @@ namespace GOTHIC_ENGINE {
         StorySyncHaveBaseline = false;
         WorldShareReset();
         TimeShareReset();
+        LevelShareReset();
         if (ServerThread || ClientThread) {
             Myself = new LocalNpc(player, MyselfId);
         }

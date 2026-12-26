@@ -35,6 +35,7 @@ namespace GOTHIC_ENGINE {
         COOP_LOAD,
         STORY_RESYNC,
         TIME_SET,        // time and day after a sleep (TimeShare.cpp)
+        LEVEL_CHANGE,    // travelling together (LevelShare.cpp)
     };
 
     struct PlayerHit
