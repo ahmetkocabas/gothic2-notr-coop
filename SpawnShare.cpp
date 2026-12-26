@@ -20,6 +20,14 @@ namespace GOTHIC_ENGINE {
         SpawnAroundPlayers = CoopConfig.value("spawnAroundPlayers", true);
     }
 
+    // Does this copy run the NPCs around every player? (the host with "spawnAroundPlayers")
+    bool SpawnCoversPlayers() {
+        if (!SpawnConfigRead) {
+            SpawnReadConfig();
+        }
+        return ServerThread && SpawnAroundPlayers;
+    }
+
     static std::vector<zVEC3> SpawnRemotePlayerPositions() {
         std::vector<zVEC3> out;
         for (auto& pair : SyncNpcs) {

@@ -36,6 +36,7 @@ namespace GOTHIC_ENGINE {
         zVEC3 talkerPos;
         std::string lineSpeaker;
         std::string lineText;
+        std::string lineWav;
         long long lineUntilMs = 0;
         std::vector<std::string> choices;
     };
@@ -54,6 +55,21 @@ namespace GOTHIC_ENGINE {
         if (AutoTestEnabled) {
             AutoTestWrite(j);
         }
+    }
+
+    // plays the sound of the line shown now; false if it could not be played
+    static bool DialogPlayLine() {
+        DialogStopLine();   // never two lines at once
+        if (DialogRemote.lineWav.empty() || !zsound) {
+            return false;
+        }
+        auto sfx = zsound->LoadSoundFX(zSTRING(DialogRemote.lineWav.c_str()));
+        if (!sfx) {
+            return false;
+        }
+        DialogSoundHandle = zsound->PlaySound(sfx, 0);
+        DialogSounds.push_back(sfx);
+        return DialogSoundHandle >= 0;
     }
 
     static void DialogReadConfig() {
@@ -196,9 +212,11 @@ namespace GOTHIC_ENGINE {
         // not be loaded here yet), facing the NPC
         auto key = string(DialogRemote.talker.c_str());
         zVEC3 target = DialogRemote.talkerPos;
-        for (auto& pn : PlayerNpcs) {
-            if (pn.second == key && pn.first) {
-                target = pn.first->GetPositionWorld();
+        // Not the talker's body in our world: beyond 45 m it stays where it was last near us.
+        if (SyncNpcs.count(key) && SyncNpcs[key] && SyncNpcs[key]->lastPositionFromServer) {
+            auto now = *SyncNpcs[key]->lastPositionFromServer;
+            if ((now - DialogRemote.talkerPos).LengthApprox() < 1000) {
+                target = now;
             }
         }
         zVEC3 side = DialogRemote.talkerPos - DialogRemote.npcPos;
@@ -210,6 +228,10 @@ namespace GOTHIC_ENGINE {
         player->SetHeadingAtWorld(DialogRemote.npcPos - player->GetPositionWorld());
         DialogRemote.joined = true;
         DialogRemote.watching = true;
+        // joined in the middle of a line: hear it too, from its beginning
+        if (CurrentMs < DialogRemote.lineUntilMs) {
+            DialogPlayLine();
+        }
 
         json t;
         t["event"] = "dialog_joined";
@@ -376,16 +398,11 @@ namespace GOTHIC_ENGINE {
             t["ou"] = e.value("ou", std::string(""));
             t["hasText"] = !text.empty();
             t["watching"] = DialogRemote.watching;
-            auto wav = e.value("wav", std::string(""));
-            // a new line means the talker finished or skipped the last one: never play two at once
-            DialogStopLine();
-            if (DialogRemote.watching && !wav.empty() && zsound) {
-                auto sfx = zsound->LoadSoundFX(zSTRING(wav.c_str()));
-                if (sfx) {
-                    DialogSoundHandle = zsound->PlaySound(sfx, 0);
-                    DialogSounds.push_back(sfx);
-                    t["played"] = true;
-                }
+            DialogRemote.lineWav = e.value("wav", std::string(""));
+            DialogStopLine();   // the talker finished or skipped the last line
+            if (DialogRemote.watching) {
+                t["played"] = DialogPlayLine();
+                t["handle"] = DialogSoundHandle;
             }
         }
         DialogTestLog(t);

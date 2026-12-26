@@ -202,6 +202,60 @@ namespace GOTHIC_ENGINE {
         return ms.count();
     }
 
+    // index of a script AI variable, e.g. "AIV_INVINCIBLE"
+    static int GetAivIndex(const char* name, int fallback) {
+        zCPar_Symbol* sym = parser->GetSymbol(name);
+        if (!sym) {
+            return fallback;
+        }
+        int id;
+        sym->GetValue(id, 0);
+        return id;
+    }
+
+    // BS_SIT and BS_STAND as the engine counts them: SetBodyState takes the number (0..30) and
+    // silently ignores the script constant with its flags (65547)
+    static const int BODYSTATE_SIT = 11;
+    static const int BODYSTATE_STAND = 0;
+
+    // GetBodyState returns the number too
+    static bool IsSitting(oCNpc* npc) {
+        return npc->GetBodyState() == BODYSTATE_SIT;
+    }
+
+    // The talk script of the NPC runs. Before that it may have to stand up (someone who sits and
+    // does not see us does), and the talk never starts if we prevent it.
+    static bool IsInTalkScript(oCNpc* npc) {
+        return npc->state.curState.valid && npc->state.curState.name.CompareI("ZS_TALK");
+    }
+
+    // For our scripts someone sits only while it sees us. If it does not, B_AssessTalk makes it stand
+    // up first, and without a real bench that sometimes never ends: the talk would not start. Then
+    // it counts as standing and gets its seat back when the talk script runs (KeepSeated).
+    static void MarkSitting(oCNpc* npc) {
+        bool sits = IsInTalkScript(npc) || !player || npc->CanSee(player, 0);
+        if (sits != IsSitting(npc)) {
+            npc->SetBodyState(sits ? BODYSTATE_SIT : BODYSTATE_STAND);
+        }
+    }
+
+    // S_BENCH_S1, S_THRONE_S1, S_SIT...: the pose of someone who sits (..._S0 is still standing)
+    static bool IsSeatedAni(zCModelAni* ani) {
+        if (!ani) {
+            return false;
+        }
+        std::string name = ani->aniName.ToChar();
+        if (name.rfind("S_", 0) != 0 || (name.size() > 3 && name.compare(name.size() - 3, 3, "_S0") == 0)) {
+            return false;
+        }
+        for (auto part : { "BENCH", "THRONE", "CHAIR", "_SIT" }) {
+            if (name.find(part) != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static int GetPartyMemberID() {
         zCPar_Symbol* sym = parser->GetSymbol("AIV_PARTYMEMBER");
         if (!sym)

@@ -297,3 +297,18 @@ added 50 NPCs there (1056 to 1106) and none on the client.
 
 After (`qa/run_level.ps1`): the friend followed the host to the Valley and the host followed the
 friend back; no sample in different worlds; 1175 NPCs in Khorinis on both.
+
+## 6k. Playing apart, falling, and people who sit
+
+- The host keeps the bodies of far players in its world (with `spawnAroundPlayers`), so a player can
+  fight alone far away; a kill beyond 45 m gives everybody the XP, and the body lies at the host's
+  place when somebody arrives (`qa/run_party.ps1`).
+- F4 next to a fallen player helps it up after `reviveSeconds`.
+- F6 leads to the talker's real position, not to its body in our world, which stays behind beyond
+  45 m (`qa/run_talk.ps1 -Far`).
+- The mark "in a dialog" (`AIV_INVINCIBLE`; monsters ignore such a hero) is cleared on a world change.
+- The host sends only animations, so on a client the scripts took someone who sits for standing and
+  stood it up in its bench. The client now marks it as sitting (`SetBodyState` takes the number 11,
+  not the script constant 65547) while it sees the player, and gives the seat back when the talk
+  script has started. It must not be held before that: a seated NPC that does not see the player
+  stands up first, and the talk never starts otherwise (`qa/run_talk.ps1 -SitOnly [-Behind]`).

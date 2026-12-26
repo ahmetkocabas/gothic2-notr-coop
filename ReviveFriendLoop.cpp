@@ -1,79 +1,106 @@
 namespace GOTHIC_ENGINE {
-    string ReviveState = "READY";
-    oCNpc* ReviveNpc;
-    long long ReviveStartTime = 0;
+    // A player who has fallen can be helped up: another player stands next to the body, presses
+    // revivePlayerKey (default F4) and stays close for "reviveSeconds" (default 5). The fallen
+    // player gets up with half of its hit points. Everybody sees on the screen what to do.
+    static string ReviveName = "";
+    static long long ReviveStartTime = 0;
+    static const float REVIVE_RANGE = 300;
+
+    static std::string ReviveKeyName() {
+        auto key = CoopConfig.value("revivePlayerKey", std::string("KEY_F4"));
+        return key.rfind("KEY_", 0) == 0 ? key.substr(4) : key;
+    }
+
+    static void ReviveDraw(const std::string& text) {
+        auto font = screen->GetFontName();
+        screen->SetFont(zSTRING("Font_Old_10_White_Hi.TGA"));
+        screen->SetFontColor(GFX_WHITE);
+        screen->PrintCX(5200, zSTRING(text.c_str()));
+        screen->SetFont(font);
+    }
+
+    // the nearest fallen player that has a body here
+    static oCNpc* ReviveNearestFallen(string& name, float& distance) {
+        oCNpc* best = NULL;
+        for (auto& pn : PlayerNpcs) {
+            if (!pn.first || pn.first->GetAttribute(NPC_ATR_HITPOINTS) > 0 || pn.first->vobLeafList.GetNum() == 0) {
+                continue;
+            }
+            float d = pn.first->GetPositionWorld().Distance(player->GetPositionWorld());
+            if (!best || d < distance) {
+                best = pn.first;
+                name = pn.second;
+                distance = d;
+            }
+        }
+        return best;
+    }
+
+    // test hook and key: start helping the nearest fallen player
+    bool ReviveStart() {
+        string name;
+        float distance = 0;
+        auto fallen = ReviveNearestFallen(name, distance);
+        if (!fallen || distance > REVIVE_RANGE || player->IsDead() || ReviveStartTime) {
+            return false;
+        }
+        ReviveName = name;
+        ReviveStartTime = CurrentMs;
+        player->GetModel()->StartAni("T_PLUNDER", 1);
+        return true;
+    }
 
     void ReviveFriendLoop() {
         PluginState = "ReviveFriendLoop";
 
-        if (WorldEditMode) {
+        if (WorldEditMode || (!ServerThread && !ClientThread) || !player || !Myself || IsLoadingLevel) {
+            ReviveStartTime = 0;
             return;
         }
 
-        if (!ServerThread && !ClientThread) {
+        if (player->IsDead()) {
+            ReviveStartTime = 0;
+            if (!PlayerNpcs.empty()) {
+                ReviveDraw("You are down. Another player can help you up: " + ReviveKeyName() + " next to you.");
+            }
             return;
         }
 
-        if (ReviveStartTime + 10000 < CurrentMs && ReviveState.Compare("HEALING")) {
-            if (player->IsDead() || player->IsUnconscious()) {
+        string name;
+        float distance = 0;
+        auto fallen = ReviveNearestFallen(name, distance);
+        if (!fallen) {
+            ReviveStartTime = 0;
+            return;
+        }
+        std::string shown = fallen->GetName(0).ToChar();
+
+        if (ReviveStartTime) {
+            if (name != ReviveName || distance > REVIVE_RANGE || player->IsUnconscious()) {
                 ReviveStartTime = 0;
-                ReviveState = "READY";
+                ChatLog("You moved away: nobody was helped up.");
                 return;
             }
-
-            Myself->SyncRevived(ReviveNpc->GetObjectName());
-
-            if (ReviveNpc) {
-                ReviveNpc->StopFaceAni("T_HURT");
-                ReviveNpc->SetWeaponMode2(NPC_WEAPON_NONE);
+            long long needed = CoopConfig.value("reviveSeconds", 5) * 1000LL;
+            long long left = needed - (CurrentMs - ReviveStartTime);
+            if (left > 0) {
+                ReviveDraw("Helping " + shown + " up, stay close: " + std::to_string(left / 1000 + 1));
+                return;
             }
-
+            Myself->SyncRevived(ReviveName);
             ReviveStartTime = 0;
-            ReviveState = "READY";
-            ReviveNpc = NULL;
             ChatLog("Your friend is back alive!");
+            WorldTestLog(json({ { "event", "revive_sent" }, { "name", std::string(ReviveName.ToChar()) } }));
             return;
         }
 
-        if (ReviveState.Compare("HEALING") && ReviveNpc && ReviveNpc->GetPositionWorld().Distance(player->GetPositionWorld()) > 200) {
-            ReviveStartTime = 0;
-            ReviveState = "READY";
-
-            ChatLog("You cannot move while reviving your friend.");
+        if (distance > REVIVE_RANGE) {
+            ReviveDraw(shown + " is down (" + std::to_string((int)(distance / 100)) + " m away).");
             return;
         }
-
+        ReviveDraw(ReviveKeyName() + ": help " + shown + " up");
         if (zinput->KeyToggled(RevivePlayerKey)) {
-            auto focusedNpc = player->GetFocusNpc();
-            if (!focusedNpc || !IsCoopPlayer(focusedNpc->GetObjectName()))
-            {
-                return;
-            }
-
-            ReviveNpc = focusedNpc;
-
-            if (ReviveState.Compare("READY")) {
-                auto frinedHp = ReviveNpc->GetAttribute(NPC_ATR_HITPOINTS);
-                if (frinedHp != 0) {
-                    ChatLog("You cannot revive your friend when alive.");
-                    ReviveNpc = NULL;
-                    return;
-                }
-
-                if (ReviveNpc->GetPositionWorld().Distance(player->GetPositionWorld()) > 200) {
-                    ChatLog("You are too far away to revive your friend.");
-                    ReviveNpc = NULL;
-                    return;
-                }
-
-                ChatLog("You are reviving your friend, please do not move for 10 seconds.");
-                ReviveState = "HEALING";
-                ReviveStartTime = CurrentMs;
-                player->GetModel()->StartAni("T_PLUNDER", 1);
-            }
-            else if (ReviveState.Compare("HEALING")) {
-                ChatLog("You already reviving your friend, please wait.");
-            }
+            ReviveStart();
         }
     }
 }

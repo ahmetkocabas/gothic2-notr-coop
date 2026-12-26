@@ -32,6 +32,15 @@ namespace GOTHIC_ENGINE {
         return LevelKey(ogame->GetGameWorld()->GetWorldFilename().ToChar());
     }
 
+    // The scripts mark a hero who talks as untouchable (AIV_INVINCIBLE) and take the mark away in
+    // the first moments after the dialog. Travelling before that kept the mark: monsters ignored
+    // that hero from then on.
+    static int& LevelHeroUntouchable() {
+        static int index = GetAivIndex("AIV_INVINCIBLE", 4);
+        return player->aiscriptvars[index];
+    }
+    static long long LevelWaitSinceMs = 0;
+
 #if ENGINE >= Engine_G2
     void __fastcall oCGame_ChangeLevel(oCGame*, void*, zSTRING const&, zSTRING const&);
     CInvoke<void(__thiscall*)(oCGame*, zSTRING const&, zSTRING const&)> Ivk_oCGame_ChangeLevel(0x006C7290, &oCGame_ChangeLevel);
@@ -55,6 +64,9 @@ namespace GOTHIC_ENGINE {
             WorldTestLog(t);
         }
         LevelPending = false;
+        if (player) {
+            LevelHeroUntouchable() = FALSE;
+        }
         Ivk_oCGame_ChangeLevel(_this, level, start);
         WorldTestLog(json({ { "event", "level_changed" }, { "level", levelName }, { "start", startName }, { "following", following } }));
     }
@@ -79,8 +91,17 @@ namespace GOTHIC_ENGINE {
 
     void LevelShareLoop() {
         if (!LevelPending || IsLoadingLevel || !player || !ogame || IsPlayerTalkingWithAnybody()) {
+            LevelWaitSinceMs = 0;
             return;
         }
+        // let the scripts finish the dialog properly (at most 3 s)
+        if (LevelWaitSinceMs == 0) {
+            LevelWaitSinceMs = CurrentMs;
+        }
+        if (LevelHeroUntouchable() && CurrentMs - LevelWaitSinceMs < 3000) {
+            return;
+        }
+        LevelWaitSinceMs = 0;
         LevelPending = false;
         if (LevelKey(LevelPendingName) == LevelCurrentKey()) {
             return;

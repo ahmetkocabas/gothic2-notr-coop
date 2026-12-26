@@ -62,7 +62,8 @@ see Settings).
    Xardas**, and saves. (A client that joins during that talk gets stuck in it.)
 2. Host presses **F1** (server). Others press **F2** (join).
 3. Save and load as the host: the others save into and load the same slot automatically.
-4. F2 again pauses/resumes sync, F3 respawns friend characters, F4 revives a downed friend,
+4. F2 again pauses/resumes sync, F3 respawns friend characters, F4 next to a downed friend
+   helps it up (stay close for 5 seconds; it gets half of its health),
    P shows the log, O shows stats.
 
 ## Settings (`GothicCoopConfig.json`)
@@ -77,7 +78,8 @@ see Settings).
 | `spawnInsertRange`, `spawnRemoveRange` | `4500`, `5000` | cm around the local hero in which the engine keeps NPCs; the host can only share NPCs its game has loaded |
 | `dialogJoin` | `"key"` | `"key"` (watch another player's dialog with `dialogJoinKey`, default F6: subtitles, options and sound on your screen, you are moved next to the talker) or `"auto"` (shown without moving to players within `dialogJoinRange`, default 4000 cm) |
 | `spawnAroundPlayers` | `true` | Host: keep NPCs alive around every player, not only around the host; use the same value for everybody (players can split up; tested by bots: live NPCs at 75 to 250 m from the host, host 180-440 fps) |
-| `syncNpcDeaths` | `true` | An NPC that died on the host to another NPC (or another player) dies on the clients too (the client gets no XP for it) |
+| `syncNpcDeaths` | `true` | An NPC that died on the host to another NPC (or another player) dies on the clients too. Killed by a player: everybody gets the XP, however far away; killed by another NPC: nobody does |
+| `reviveSeconds` | `5` | How long to stay next to a downed friend after F4 |
 | `removeOrphanNpcs` | `true` | Client: monsters of a group that only the client has (it reached the area first) are removed once the host covers the area, so their deaths cannot get out of step |
 | `worldSync` | `true` | Chests (contents, lock) and doors (open/closed, lock) are shared: what one player takes from a chest is gone for everybody |
 | `timeShare` | `true` | When a player sleeps (or the time jumps in any other way), the day and time they end at become everybody's time |
@@ -156,7 +158,7 @@ değil) `System` klasörünü oyun klasörüne kopyala → `GothicCoopConfig.jso
 
 **Oynama:** Herkes Xardas'la konuşmayı bitirip kaydeder. Host **F1**, diğerleri **F2**.
 F2 tekrar = senkronu duraklat/sürdür, F3 = arkadaş karakterlerini yenile, F4 = düşen arkadaşı
-dirilt.
+kaldır (yanında 5 saniye bekle, yarı canla kalkar).
 
 **Bilinen sorunlar:** Host'tan 45 m'den fazla uzaklaşınca çevredeki NPC'ler donuk görünür
 (host `spawnInsertRange`'i büyütürse uzaklık artar, FPS düşer); kayıtlar oyuncu başınadır;

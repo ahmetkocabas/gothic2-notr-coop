@@ -155,6 +155,7 @@ namespace GOTHIC_ENGINE {
                 // Hold the NPC locally until the dialog ends and drop what arrives meanwhile.
                 if (ClientThread && npc->npc && !IsCoopPlayer(npc->name) && IsPlayerTalkingWithNpc(npc->npc)) {
                     npc->localUpdates.clear();
+                    npc->KeepSeated();
                     ++it;
                     continue;
                 }

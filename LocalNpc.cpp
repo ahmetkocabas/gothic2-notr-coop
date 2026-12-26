@@ -11,7 +11,7 @@ namespace GOTHIC_ENGINE {
         std::list<PlayerHit> hitsToSync;
         std::list<SpellCast> spellCastsToSync;
         std::vector<int> newAnimIds;
-        zCModelAni* lastAnimation;
+        zCModelAni* lastAnimation = NULL;
         zCArray<int> pArrOverlays;
         zVEC3 lastPosition;
         float lastHeading = 0;

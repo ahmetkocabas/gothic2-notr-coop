@@ -1,4 +1,7 @@
 namespace GOTHIC_ENGINE {
+    static json DialogVec(const zVEC3& v);                                                      // DialogShare.cpp
+    static void DialogSend(json j);
+    static void DialogLookupOU(const std::string& ou, std::string& text, std::string& wav);
     // Test-only probes for the shared-story research, driven by AutoTest. Keys in "autotest":
     //   "storyEveryMs": 10000     snapshot of story state (script ints, told infos, log, xp);
     //                             changes since the last snapshot go to GothicCoopTest.log,
@@ -246,6 +249,8 @@ namespace GOTHIC_ENGINE {
             n["p"] = AutoTestPos(npc);
             n["hp"] = npc->GetAttribute(NPC_ATR_HITPOINTS);
             n["ani"] = ProbeActiveAni(npc);
+            n["bs"] = npc->GetBodyState();
+            n["state"] = std::string(npc->state.curState.name.ToChar());
             n["inWorld"] = npc->vobLeafList.GetNum() > 0;
             if (NpcToUniqueNameList.count(npc)) {
                 auto unique = NpcToUniqueNameList[npc];
@@ -486,6 +491,86 @@ namespace GOTHIC_ENGINE {
                     }
                     j["done"] = true;
                     j["me"] = AutoTestPos(player);
+                }
+                else if (kind == "slay") {
+                    // our hero kills the nearest NPC of that instance within 30 m, like with a weapon
+                    oCNpc* best = NULL;
+                    float bestDist = 3000;
+                    for (auto node = ogame->GetGameWorld()->voblist_npcs->next; node; node = node->next) {
+                        auto npc = node->data;
+                        if (npc && npc != player && !npc->IsDead() && ProbeUpper(npc->GetInstanceName().ToChar()) == ProbeUpper(name)) {
+                            float d = (npc->GetPositionWorld() - player->GetPositionWorld()).LengthApprox();
+                            if (d < bestDist) {
+                                best = npc;
+                                bestDist = d;
+                            }
+                        }
+                    }
+                    j["done"] = best != NULL;
+                    if (best) {
+                        j["npc"] = std::string(NpcToUniqueNameList[best].ToChar());
+                        best->GetEM(false)->OnDamage(best, player, 5000.f, oETypeDamage::oEDamageType_Edge, best->GetPositionWorld());
+                        j["hpAfter"] = best->GetAttribute(NPC_ATR_HITPOINTS);
+                    }
+                }
+                else if (kind == "die") {
+                    player->SetAttribute(NPC_ATR_HITPOINTS, 0);
+                    player->DoDie(player);
+                    j["done"] = true;
+                }
+                else if (kind == "revive") {
+                    j["done"] = ReviveStart();
+                }
+                else if (kind == "untouchable") {
+                    // the mark a hero has while it talks
+                    player->aiscriptvars[GetAivIndex("AIV_INVINCIBLE", 4)] = p[3].get<int>();
+                    j["done"] = true;
+                }
+                else if (kind == "say") {
+                    // what a watcher gets of a dialog: "START", "END" or the name of a spoken line
+                    json d;
+                    d["type"] = name == "START" ? DIALOG_START : name == "END" ? DIALOG_END : DIALOG_LINE;
+                    if (name == "START") {
+                        auto at = player->GetPositionWorld();
+                        d["npc"] = "Test";
+                        d["talker"] = std::string(MyNickname.ToChar());
+                        d["talkerPos"] = DialogVec(at);
+                        d["npcPos"] = DialogVec(at + zVEC3(200, 0, 0));
+                    }
+                    else if (name != "END") {
+                        std::string text, wav;
+                        DialogLookupOU(name, text, wav);
+                        d["ou"] = name;
+                        d["speaker"] = "Test";
+                        d["text"] = text;
+                        d["wav"] = wav;
+                    }
+                    DialogSend(d);
+                    j["done"] = true;
+                }
+                else if (kind == "talk") {
+                    // like a player with the action key: focus, the hero's own actions (with our hook),
+                    // then the talk perception; the NPC's scripts do the rest. "talks" opens the menu itself.
+                    // 1.5 m from the NPC on the side where we are; value 1: on the other side.
+                    bool behind = p[3].get<int>() != 0;
+                    auto npc = ProbeFindNpc(name);
+                    j["done"] = npc != NULL;
+                    if (npc) {
+                        auto p = npc->GetPositionWorld();
+                        player->SetCollDet(FALSE);
+                        auto side = player->GetPositionWorld() - p;
+                        side[1] = 0;
+                        float len = side.LengthApprox();
+                        side = len > 1.f ? side * ((behind ? -150.f : 150.f) / len) : zVEC3(150.f, 0, 0);
+                        player->SetPositionWorld(p + side + zVEC3(0, 30.f, 0));
+                        player->SetCollDet(TRUE);
+                        player->SetHeadingAtWorld(p - player->GetPositionWorld());
+                        player->SetFocusVob(npc);
+                        if (player->human_ai) {
+                            player->human_ai->StandActions();
+                        }
+                        j["assess"] = npc->AssessTalk_S(player);
+                    }
                 }
                 else if (kind == "changelevel") {
                     // name "World.zen|START_WAYPOINT": what walking into a level change trigger does

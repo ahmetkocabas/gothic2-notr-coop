@@ -58,3 +58,4 @@ apart = [abs(a["wall"] - t0) // 1000 for a in SH for b in [min(SC, key=lambda e:
 a, b = SH[-1], SC[-1]
 print(f"seconds spent in different worlds: {len(apart)}")
 print(f"at the end: {short(a['world'])} / {short(b['world'])}, NPCs {a['worldNpcs']} / {b['worldNpcs']}")
+print("still marked untouchable at the end:", a.get("untouchable"), "/", b.get("untouchable"))

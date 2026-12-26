@@ -247,6 +247,20 @@ namespace GOTHIC_ENGINE {
             j["ping"] = CurrentPing;
             j["me"] = AutoTestPos(player);
             j["hp"] = player->GetAttribute(NPC_ATR_HITPOINTS);
+            j["xp"] = (long long)player->experience_points;
+            j["untouchable"] = player->aiscriptvars[GetAivIndex("AIV_INVINCIBLE", 4)];
+            if (CoopConfig["autotest"].contains("watch")) {
+                json watch = json::object();
+                for (auto& w : CoopConfig["autotest"]["watch"]) {
+                    auto unique = w.get<std::string>();
+                    if (UniqueNameToNpcList.count(unique.c_str())) {
+                        auto npc = UniqueNameToNpcList[unique.c_str()];
+                        watch[unique] = { { "hp", npc->GetAttribute(NPC_ATR_HITPOINTS) }, { "p", AutoTestPos(npc) },
+                            { "inWorld", npc->vobLeafList.GetNum() > 0 }, { "synced", SyncNpcs.count(unique.c_str()) > 0 } };
+                    }
+                }
+                j["watch"] = watch;
+            }
             { int td, th, tm; ogame->GetTime(td, th, tm); j["time"] = { td, th, tm }; }
             j["world"] = std::string(ogame->GetGameWorld()->GetWorldFilename().ToChar());
             {

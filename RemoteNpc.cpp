@@ -1,4 +1,7 @@
 namespace GOTHIC_ENGINE {
+    static void RewardGiveXp(int xp);    // RewardShare.cpp
+    bool SpawnCoversPlayers();           // SpawnShare.cpp
+
     class RemoteNpc
     {
     public:
@@ -11,6 +14,10 @@ namespace GOTHIC_ENGINE {
         bool isSpawned = false;
         bool hasNpc = false;
         bool hasModel = false;
+        bool diedOnHost = false;         // died there; dies here once it is in our world
+        long long diedOnHostMs = 0;
+        long long seatedCheckMs = 0;
+        int seatedAniId = -1;   // how it sits on the host, -1 = it does not
         std::vector<json> localUpdates;
 
         zVEC3* lastPositionFromServer = NULL;
@@ -45,6 +52,9 @@ namespace GOTHIC_ENGINE {
             if (npc && IsPlayerTalkingWithNpc(npc)) {
                 return;
             }
+
+            DieLikeOnHost();
+            MarkSeated();
 
             if (IsNpcInTot()) {
                 return;
@@ -223,6 +233,16 @@ namespace GOTHIC_ENGINE {
         void UpdateAnimation(json update) {
             if (hasModel) {
                 auto a = update["a"].get<int>();
+                // it got up on the host: no longer sitting for our scripts (see oCAIHuman_StandActions)
+                if (ClientThread && !IsCoopPlayer(name) && !npc->GetInteractMob()) {
+                    auto ani = npc->GetModel()->GetAniFromAniID(a);
+                    if (ani && ani->layer == 1 && !IsSeatedAni(ani)) {
+                        seatedAniId = -1;   // only the host can end it: our scripts may stand it up first
+                        if (IsSitting(npc)) {
+                            npc->SetBodyState(BODYSTATE_STAND);
+                        }
+                    }
+                }
                 npc->GetModel()->StartAni(a, COOP_MAGIC_NUMBER);
             }
         }
@@ -257,12 +277,11 @@ namespace GOTHIC_ENGINE {
                 if (hasNpc) {
                     if (!npc->IsDead() && KilledByPlayerNpcNames.count(name) == 0) {
                         if (CoopConfig.value("syncNpcDeaths", true)) {
-                            // died on the host to something else than this player (another NPC,
-                            // another player): die here too. The NPC itself is the killer, so this
-                            // player gets no experience; story effects come with story sync.
-                            npc->SetAttribute(NPC_ATR_HITPOINTS, 0);
-                            npc->DoDie(npc);
-                            WorldTestLog(json({ { "event", "npc_died_from_host" }, { "npc", std::string(name.ToChar()) } }));
+                            // died on the host to something else than this player: see DieLikeOnHost
+                            if (!diedOnHost) {
+                                diedOnHost = true;
+                                diedOnHostMs = CurrentMs;
+                            }
                         }
                         else {
                             npc->SetAttribute(NPC_ATR_HITPOINTS, 1);
@@ -275,8 +294,13 @@ namespace GOTHIC_ENGINE {
                 return;
             }
 
+            diedOnHost = false;
             lastHpFromServer = hp;
             lastMaxHpFromServer = hpMax;
+            if (hasNpc && IsCoopPlayer(name) && hp > 0 && npc->IsDead() && lastPositionFromServer) {
+                ReinitCoopFriendNpc();   // back on its feet: a new body instead of the dead one
+                UpdateHasNpcAndHasModel();
+            }
             if (hasNpc) {
                 npc->SetAttribute(NPC_ATR_HITPOINTS, hp);
                 npc->SetAttribute(NPC_ATR_HITPOINTSMAX, hpMax);
@@ -524,8 +548,92 @@ namespace GOTHIC_ENGINE {
             }
         }
 
+        // The host sends only the animation of someone who sits. Our scripts look at the body state
+        // when a talk starts (also one the NPC starts itself): keep it on "sitting" meanwhile.
+        void MarkSeated() {
+            if (!ClientThread || !hasModel || IsCoopPlayer(name) || CurrentMs - seatedCheckMs < 250) {
+                return;
+            }
+            seatedCheckMs = CurrentMs;
+            if (npc->IsDead()) {
+                return;
+            }
+            for (auto ani : GetCurrentAni(npc)) {
+                if (IsSeatedAni(ani)) {
+                    seatedAniId = ani->aniID;
+                    MarkSitting(npc);
+                    return;
+                }
+            }
+            // the talk script runs a moment before the dialog camera (IsPlayerTalkingWithNpc)
+            KeepSeated();
+        }
+
+        // We talk to someone who sat when the talk began: if our scripts stood it up (its legs are
+        // in the ground then), sit it down again.
+        void KeepSeated() {
+            if (!ClientThread || !hasModel || seatedAniId < 0 || npc->IsDead() || npc->GetInteractMob()
+                || !IsInTalkScript(npc)) {
+                return;
+            }
+            for (auto ani : GetCurrentAni(npc)) {
+                if (IsSeatedAni(ani)) {
+                    return;
+                }
+            }
+            npc->SetBodyState(BODYSTATE_SIT);
+            npc->GetModel()->StartAni(seatedAniId, COOP_MAGIC_NUMBER);
+        }
+
+        // An NPC died on the host. A kill by another player also arrives as an attack, which gives
+        // experience: leave that a moment, then let the NPC die at its place with itself as the
+        // killer (no experience; story effects come with story sync). Without a body in our world
+        // (we are far away) wait until there is one: it would die where our copy last stood.
+        void DieLikeOnHost() {
+            if (!diedOnHost || !npc || CurrentMs - diedOnHostMs < 300) {
+                return;
+            }
+            if (npc->IsDead()) {
+                diedOnHost = false;
+                return;
+            }
+            if (!hasModel) {
+                return;
+            }
+            diedOnHost = false;
+            if (lastPositionFromServer) {
+                UpdateNpcPosition();
+            }
+            npc->SetAttribute(NPC_ATR_HITPOINTS, 0);
+            npc->DoDie(npc);
+            WorldTestLog(json({ { "event", "npc_died_from_host" }, { "npc", std::string(name.ToChar()) } }));
+        }
+
+        // Another player who is too far away to have a body here killed something: the experience
+        // is for everybody, however far apart we are.
+        void ShareFarKills(json& update) {
+            static int AIV_XPGIVEN = GetAivIndex("AIV_VICTORYXPGIVEN", 16);
+            if (!IsCoopPlayer(name)) {
+                return;
+            }
+            for (auto& a : update["att"]) {
+                auto target = a["target"].get<std::string>();
+                if (!a["isDead"].get<bool>() || !UniqueNameToNpcList.count(target.c_str())) {
+                    continue;
+                }
+                auto victim = UniqueNameToNpcList[target.c_str()];
+                if (!victim || victim->IsDead() || victim->aiscriptvars[AIV_XPGIVEN]) {
+                    continue;
+                }
+                victim->aiscriptvars[AIV_XPGIVEN] = TRUE;
+                RewardGiveXp(victim->level * 10);   // XP_PER_VICTORY, as in ZS_Dead
+                WorldTestLog(json({ { "event", "far_kill_xp" }, { "npc", target }, { "xp", victim->level * 10 } }));
+            }
+        }
+
         void UpdateAttacks(json update) {
             if (!hasModel) {
+                ShareFarKills(update);
                 return;
             }
 
@@ -649,7 +757,12 @@ namespace GOTHIC_ENGINE {
                 player->SetWeaponMode2(NPC_WEAPON_NONE);
                 player->ResetPos(player->GetPositionWorld());
                 player->SetAttribute(NPC_ATR_HITPOINTS, 1);
-                parser->CallFuncByName("RX_Mult_ReviveHero");
+                player->SetAttribute(NPC_ATR_HITPOINTS, (std::max)(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 2));
+                if (parser->GetIndex("RX_MULT_REVIVEHERO") >= 0) {
+                    parser->CallFuncByName("RX_Mult_ReviveHero");
+                }
+                ChatLog("You are back on your feet!");
+                WorldTestLog(json({ { "event", "revived_here" }, { "hp", player->GetAttribute(NPC_ATR_HITPOINTS) } }));
             }
         }
 
@@ -912,6 +1025,15 @@ namespace GOTHIC_ENGINE {
                 auto dist = (int)(*lastPositionFromServer - player->GetPositionWorld()).LengthApprox();
 
                 if (IsCoopPlayer(name)) {
+                    // The host runs the monsters around every player: the player's body must stay in
+                    // its world, or they cannot fight each other far from the host.
+                    if (SpawnCoversPlayers()) {
+                        if (!isSpawned || !hasModel) {
+                            InitCoopFriendNpc();
+                            isSpawned = true;
+                        }
+                        return;
+                    }
                     if (dist > BROADCAST_DISTANCE && isSpawned) {
                         ogame->spawnman->DeleteNpc(npc);
                         isSpawned = false;

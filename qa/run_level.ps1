@@ -1,6 +1,7 @@
 # World change run (saved game, chapter 1). Default: travelling together. The host starts chapter 2
 # (25 s) and the friend chapter 3 (its 28 s); the host goes to the Valley of Mines (55 s) and the
 # friend must follow; the friend goes back to Khorinis (its 70 s) and the host must follow.
+# Both carry the "in a dialog" mark (untouchable) when they leave: it must be gone afterwards.
 # -Separate turns "travelTogether" off and lets them go one after the other: shows the ghosts.
 # -WithSave: both go to the Valley, the host saves there, both return, the host loads that save:
 # both must be back in the Valley.
@@ -45,8 +46,8 @@ elseif ($WithSave) {
     Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @()
 }
 else {
-    Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(@(25000, "chapter", "", 2), @(55000, "changelevel", $valley, 0))
-    Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(@(28000, "chapter", "", 3), @(70000, "changelevel", $khorinis, 0))
+    Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(@(25000, "chapter", "", 2), @(54000, "untouchable", "", 1), @(55000, "changelevel", $valley, 0))
+    Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(@(28000, "chapter", "", 3), @(41000, "untouchable", "", 1), @(70000, "changelevel", $khorinis, 0))
 }
 
 $procs = @()

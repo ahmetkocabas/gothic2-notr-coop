@@ -209,6 +209,16 @@ namespace GOTHIC_ENGINE {
         }
 
         auto activeAnims = GetCurrentAni(focusedNpc);
+        // The host only sends the animation of someone who sits; tell the scripts it is sitting, so
+        // that the talk leaves it on the bench (it stood up with its legs in the ground).
+        for (auto ani : activeAnims) {
+            if (IsSeatedAni(ani)) {
+                MarkSitting(focusedNpc);
+                focusedNpc->GetEM()->KillMessages();
+                focusedNpc->ClearEM();
+                return Ivk_oCAIHuman_StandActions(_this);
+            }
+        }
         for (auto ani : activeAnims) {
             focusedNpc->GetModel()->StopAnimation(ani->aniName);
         }
@@ -391,6 +401,14 @@ namespace GOTHIC_ENGINE {
         if (ClientThread && b == COOP_MAGIC_NUMBER) {
             Ivk_zCModel_StartAni(_this, a, 0);
             return;
+        }
+
+        // someone who sits stays seated when we talk to them; gestures (layer 2) still play
+        if (a && a->layer == 1 && !IsSeatedAni(a) && _this->homeVob) {
+            auto partner = zDYNAMIC_CAST<oCNpc>(_this->homeVob);
+            if (partner && IsSitting(partner) && IsInTalkScript(partner) && !partner->GetInteractMob()) {
+                return;
+            }
         }
 
         if (!WorldEditMode && player && player->GetFocusNpc() == _this->homeVob && a && a->aniName &&
