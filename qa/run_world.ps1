@@ -1,15 +1,16 @@
 # World state runs. Default: the goblin case: both copies load a save; the client goes to Cavalorn's spot
 # first (its own game spawns the monsters there), the host arrives later and kills the goblins
 # there the way another NPC would. qa\analyze_world.py checks that the client's goblins die too
-# and that client-only extra copies are removed.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 140, [string]$Kind = "YGOBBO_GREEN", [int]$KillAt = 95000, [switch]$ExtraOnClient, [switch]$Mobs,
+# and that client-only extra copies are removed. spawnAroundPlayers is off unless -SpawnAround: with it
+# the host already has the goblins when the client arrives, and Cavalorn kills them before the host comes.
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 140, [string]$Kind = "YGOBBO_GREEN", [int]$KillAt = 95000, [switch]$ExtraOnClient, [switch]$Mobs, [switch]$SpawnAround,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 $cavalorn = @(24922, 3368, -21047)
 
 function Write-Config($dir, $role, $nick, $startAfter, $teleports, $pokes) {
     $cfg = [ordered]@{
-        server = "127.0.0.1"; port = 1234; nickname = $nick; upnp = $false; storySync = $true
+        server = "127.0.0.1"; port = 1234; nickname = $nick; upnp = $false; storySync = $true; spawnAroundPlayers = [bool]$SpawnAround
         playersDamageMultipler = 100; npcsDamageMultipler = 100
         toggleGameLogKey = "KEY_P"; toggleGameStatsKey = "KEY_O"
         startServerKey = "KEY_F1"; startConnectionKey = "KEY_F2"

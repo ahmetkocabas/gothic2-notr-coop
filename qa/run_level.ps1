@@ -2,8 +2,10 @@
 # (25 s) and the friend chapter 3 (its 28 s); the host goes to the Valley of Mines (55 s) and the
 # friend must follow; the friend goes back to Khorinis (its 70 s) and the host must follow.
 # -Separate turns "travelTogether" off and lets them go one after the other: shows the ghosts.
+# -WithSave: both go to the Valley, the host saves there, both return, the host loads that save:
+# both must be back in the Valley.
 # qa\analyze_level.py reads both logs.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 105, [switch]$Separate,
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 105, [switch]$Separate, [switch]$WithSave,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 
@@ -37,6 +39,10 @@ if ($Separate) {
     $Seconds = 140
     Write-Config "$Root\G2A-1" "server" "Host" 3000 @(@(60000, 29912, 5246, -15710, 1, 1), @(75000, 0, 0, 0)) @(@(25000, "chapter", "", 2), @(45000, "changelevel", $valley, 0), @(105000, "changelevel", $khorinis, 0))
     Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @(@(68000, "changelevel", $valley, 0), @(90000, "changelevel", $khorinis, 0))
+}
+elseif ($WithSave) {
+    Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(@(25000, "changelevel", $valley, 0), @(45000, "save", "", $CoopSlot), @(55000, "changelevel", $khorinis, 0), @(75000, "load", "", $CoopSlot))
+    Write-Config "$Root\G2A-2" "client" "Friend" 8000 @() @()
 }
 else {
     Write-Config "$Root\G2A-1" "server" "Host" 3000 @() @(@(25000, "chapter", "", 2), @(55000, "changelevel", $valley, 0))

@@ -38,7 +38,8 @@ namespace GOTHIC_ENGINE {
         if (!SaveConfigRead) {
             SaveReadConfig();
         }
-        if (SaveShared && ServerThread && !SaveRemoteRequest) {
+        // slot -1: the engine keeps the world it is leaving during a level change, not a save
+        if (SaveShared && ServerThread && !SaveRemoteRequest && slot >= 0) {
             json j;
             j["type"] = COOP_SAVE;
             j["id"] = "HOST";

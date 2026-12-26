@@ -1,7 +1,7 @@
-# Shared dialog run: both copies load a save; the host talks to Xardas (by default at 20 s, before
+# Shared dialog run: both copies load a save; the host talks to Xardas (by default at 17 s, before
 # the client joins: bots cannot open a dialog once a client is connected), the client joins, gets
 # the running dialog announced, joins it ("joinDialogs") and should show and play the lines. qa\analyze_dialog.py reads both logs.
-param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 120, [int]$ClientAway = 0, [int]$HostTalkAt = 20000, [string]$RewardMode = "all",
+param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$Seconds = 120, [int]$ClientAway = 0, [int]$HostTalkAt = 17000, [string]$RewardMode = "all",
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
 $ErrorActionPreference = "Stop"
 

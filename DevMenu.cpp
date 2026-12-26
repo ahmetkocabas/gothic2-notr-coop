@@ -148,6 +148,35 @@ namespace GOTHIC_ENGINE {
                 ogame->LoadSavegame(DevSaveSlot, TRUE);
                 return;
             }
+            // what walking through the pass does: Khorinis <-> Valley of Mines
+            if (zinput->KeyToggled(KEY_V)) {
+                DevOpen = false;
+                std::string world = zSTRING(ogame->GetGameWorld()->GetWorldFilename()).Upper().ToChar();
+                if (world.find("NEWWORLD.ZEN") != std::string::npos) {
+                    DevSay("Travelling to the Valley of Mines");
+                    ogame->TriggerChangeLevel(zSTRING("OLDWORLD\\OLDWORLD.ZEN"), zSTRING("START_OW_ORETRAIL"));
+                }
+                else {
+                    DevSay("Travelling to Khorinis");
+                    ogame->TriggerChangeLevel(zSTRING("NEWWORLD\\NEWWORLD.ZEN"), zSTRING("START_NW_ORETRAIL_OW"));
+                }
+                return;
+            }
+            // the script function a story dialog calls to start a chapter
+            if (zinput->KeyToggled(KEY_C)) {
+                DevOpen = false;
+                auto chapter = parser->GetSymbol("KAPITEL");
+                auto level = parser->GetSymbol("CURRENTLEVEL");
+                int func = parser->GetIndex("B_KAPITELWECHSEL");
+                if (!chapter || !level || func < 0 || chapter->single_intdata >= 5) {
+                    DevSay("No next chapter to start here");
+                    return;
+                }
+                int next = chapter->single_intdata + 1;
+                DevSay("Starting chapter " + std::to_string(next));
+                parser->CallFunc(func, next, level->single_intdata);
+                return;
+            }
             if (zinput->KeyToggled(KEY_U)) {
                 auto r = WorldPokeForTest("unlock");
                 DevSay(r.value("done", false) ? "Unlocked (" + r.value("mob", std::string()) + "), the others see it unlocked too"
@@ -182,6 +211,8 @@ namespace GOTHIC_ENGINE {
             screen->Print(300, y, zSTRING("U  Unlock the nearest locked chest or door (15 m)"));
             y += 250;
             screen->Print(300, y, zSTRING(("Y  Save into slot " + std::to_string(DevSaveSlot) + "    L  Load slot " + std::to_string(DevSaveSlot)).c_str()));
+            y += 250;
+            screen->Print(300, y, zSTRING("V  Travel: Khorinis / Valley of Mines    C  Start the next chapter"));
             screen->SetFont(font);
         }
         else if (!DevLastMessage.empty() && CurrentMs - DevLastMessageMs < 6000) {

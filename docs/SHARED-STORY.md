@@ -281,3 +281,19 @@ same day and time within a game minute, 6 s and again 70 s after each sleep.
 - A malformed utotest config used to crash the game (a JSON exception in the bot); it now
   turns the bot off and logs utotest_config_error. Test logs are written with invalid UTF-8
   replaced, since game text is Windows-1252.
+
+## 6j. Other worlds and new chapters (`LevelShare.cpp`, `"travelTogether"`)
+
+Measured before the change (`qa/run_level.ps1 -Separate`): with the players in different worlds each
+saw the other's body at the same coordinates of its own world, and a chapter started on the host
+added 50 NPCs there (1056 to 1106) and none on the client.
+
+- A hook on `oCGame::ChangeLevel` sends `LEVEL_CHANGE` (world, start point); the others go there too
+  with `TriggerChangeLevel`, once they are out of dialog.
+- The flags "this world already got its monsters for chapter n" (`ENTERNW_KAPITELn`, ...) and
+  `CURRENTLEVEL` are not shared: each copy populates its own worlds.
+- When `KAPITEL` rises on another copy, this copy calls `B_KAPITELWECHSEL` itself (chapter screen,
+  monsters) instead of only copying the number.
+
+After (`qa/run_level.ps1`): the friend followed the host to the Valley and the host followed the
+friend back; no sample in different worlds; 1175 NPCs in Khorinis on both.

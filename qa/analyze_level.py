@@ -10,7 +10,7 @@ t0 = min(e["wall"] for e in H if "wall" in e)
 for label, log in (("host", H), ("friend", C)):
     print("==", label)
     for e in log:
-        if e.get("event") in ("poke", "teleport", "exception", "exit_process", "main_thread_stuck", "story_applied", "story_sent", "story_sent_full",
+        if e.get("event") in ("poke", "teleport", "exception", "exit_process", "main_thread_stuck", "story_applied", "story_sent", "story_sent_full", "coop_save_sent", "coop_load_sent", "coop_save_done", "coop_load_start", "coop_load_done", "coop_load_missing",
                               "level_change_sent", "level_change_received", "level_changed", "chapter_started_here"):
             x = {k: e[k] for k in ("kind", "name", "done", "code", "at", "full", "level", "follow", "following", "chapter") if k in e}
             if e["event"] == "story_sent":
