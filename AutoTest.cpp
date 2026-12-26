@@ -248,6 +248,14 @@ namespace GOTHIC_ENGINE {
             j["me"] = AutoTestPos(player);
             j["hp"] = player->GetAttribute(NPC_ATR_HITPOINTS);
             { int td, th, tm; ogame->GetTime(td, th, tm); j["time"] = { td, th, tm }; }
+            j["world"] = std::string(ogame->GetGameWorld()->GetWorldFilename().ToChar());
+            {
+                int npcs = 0;
+                for (auto node = ogame->GetGameWorld()->voblist_npcs->next; node; node = node->next) {
+                    npcs++;
+                }
+                j["worldNpcs"] = npcs;
+            }
             j["talking"] = IsPlayerTalkingWithAnybody();
             j["syncNpcs"] = (int)SyncNpcs.size();
             j["broadcastNpcs"] = (int)BroadcastNpcs.size();

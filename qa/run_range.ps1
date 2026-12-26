@@ -23,7 +23,7 @@ function Write-Config($dir, $role, $nick, $startAfter, $teleports) {
         autotest = [ordered]@{ role = $role; allowMultiInstance = $true; startAfterMs = $startAfter; reportEveryMs = 1000
             loadSave = $SaveSlot; nearRadius = 3000; teleports = $teleports }
     }
-    if ($SpawnAround) { $cfg.spawnAroundPlayers = $true }
+    $cfg.spawnAroundPlayers = [bool]$SpawnAround   # on by default in the plugin
     if ($Range -gt 0) {
         $cfg.broadcastDistance = $(if ($Broadcast -gt 0) { $Broadcast } else { $Range })
         $cfg.spawnInsertRange = $Range

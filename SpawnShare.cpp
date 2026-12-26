@@ -4,19 +4,20 @@ namespace GOTHIC_ENGINE {
     // The engine's spawn manager inserts NPCs whose routine position is within the insert range
     // of its camera position (the local hero) and removes them beyond the remove range. On the
     // host that means nobody simulates the NPCs around a player who is far away, so that player
-    // sees them frozen. With "spawnAroundPlayers": true the host runs the insert check once more
+    // sees them frozen. With "spawnAroundPlayers" (default true) the host runs the insert check once more
     // for each other player's position, and does not remove an NPC that is near any player.
     // The normal ranges stay small, so the host runs only NPCs near some player.
     //
-    // Host only. Config: "spawnAroundPlayers": true (default false while it is being tested).
+    // Host only. Config: "spawnAroundPlayers" (default true; the same value for every
+    // player: a client uses it to know whether the host covers the area around it).
 
     static bool SpawnConfigRead = false;
-    static bool SpawnAroundPlayers = false;
+    static bool SpawnAroundPlayers = true;
     static bool SpawnInExtraCheck = false;
 
     static void SpawnReadConfig() {
         SpawnConfigRead = true;
-        SpawnAroundPlayers = CoopConfig.value("spawnAroundPlayers", false);
+        SpawnAroundPlayers = CoopConfig.value("spawnAroundPlayers", true);
     }
 
     static std::vector<zVEC3> SpawnRemotePlayerPositions() {
@@ -54,7 +55,7 @@ namespace GOTHIC_ENGINE {
         OrphanLastCheckMs = CurrentMs;
 
         // does the host cover the area around us? (it is near, or it spawns around every player)
-        bool covered = CoopConfig.value("spawnAroundPlayers", false);
+        bool covered = CoopConfig.value("spawnAroundPlayers", true);
         auto me = player->GetPositionWorld();
         for (auto& pn : PlayerNpcs) {
             if (pn.second == "HOST" && pn.first && (pn.first->GetPositionWorld() - me).LengthApprox() < BROADCAST_DISTANCE * 0.8f) {

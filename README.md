@@ -76,7 +76,7 @@ see Settings).
 | `broadcastDistance` | `4500` | cm around each player in which the host shares NPCs |
 | `spawnInsertRange`, `spawnRemoveRange` | `4500`, `5000` | cm around the local hero in which the engine keeps NPCs; the host can only share NPCs its game has loaded |
 | `dialogJoin` | `"key"` | `"key"` (watch another player's dialog with `dialogJoinKey`, default F6: subtitles, options and sound on your screen, you are moved next to the talker) or `"auto"` (shown without moving to players within `dialogJoinRange`, default 4000 cm) |
-| `spawnAroundPlayers` | `false` | Host: keep NPCs alive around every player, not only around the host (players can split up; tested by bots: live NPCs at 75 to 250 m from the host, host 180-440 fps) |
+| `spawnAroundPlayers` | `true` | Host: keep NPCs alive around every player, not only around the host; use the same value for everybody (players can split up; tested by bots: live NPCs at 75 to 250 m from the host, host 180-440 fps) |
 | `syncNpcDeaths` | `true` | An NPC that died on the host to another NPC (or another player) dies on the clients too (the client gets no XP for it) |
 | `removeOrphanNpcs` | `true` | Client: monsters of a group that only the client has (it reached the area first) are removed once the host covers the area, so their deaths cannot get out of step |
 | `worldSync` | `true` | Chests (contents, lock) and doors (open/closed, lock) are shared: what one player takes from a chest is gone for everybody |
@@ -87,12 +87,13 @@ see Settings).
 
 ### NPC range
 
-The game only loads NPCs within 45 m of its own hero. A client far from the host therefore
-sees the NPCs around it frozen. Measured on one PC (host at the tower, client 75 to 250 m away):
+The game only loads NPCs within 45 m of its own hero. Without `spawnAroundPlayers` a client far
+from the host therefore sees the NPCs around it frozen. Measured on one PC (host at the tower, client 75 to 250 m away):
 
 | Host settings | Around the far client | Host frame rate |
 |---|---|---|
-| default (45 m) | frozen | ~880 fps |
+| `spawnAroundPlayers` (default) | live at every distance measured | 184-445 fps |
+| `spawnAroundPlayers` off, 45 m | frozen | ~880 fps |
 | `spawnInsertRange` 20000, `spawnRemoveRange` 22000 | live up to ~200 m | ~120 fps |
 | `spawnInsertRange` 40000, `spawnRemoveRange` 44000 | live up to 250 m+ | ~34 fps |
 
@@ -126,8 +127,9 @@ is skipped; the build does not need it.
 
 ## Known issues
 
-- Stay within 45 m of the host unless the host turns on `spawnAroundPlayers` (or raises the spawn
-  ranges, see "NPC range").
+- With `spawnAroundPlayers` off, stay within 45 m of the host (or raise the spawn ranges, see
+  "NPC range").
+- Stay in the same world: the players' packets do not say which world they are in.
 
 Code and documentation in this repo were written with the help of an AI assistant (Claude);
 commits say so.

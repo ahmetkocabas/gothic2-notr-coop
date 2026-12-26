@@ -487,6 +487,22 @@ namespace GOTHIC_ENGINE {
                     j["done"] = true;
                     j["me"] = AutoTestPos(player);
                 }
+                else if (kind == "changelevel") {
+                    // name "World.zen|START_WAYPOINT": what walking into a level change trigger does
+                    auto bar = name.find('|');
+                    j["done"] = bar != std::string::npos;
+                    if (bar != std::string::npos) {
+                        ogame->TriggerChangeLevel(zSTRING(name.substr(0, bar).c_str()), zSTRING(name.substr(bar + 1).c_str()));
+                    }
+                }
+                else if (kind == "chapter") {
+                    // the script function that starts a chapter (Lord Hagen's dialog calls it for chapter 2)
+                    int index = parser->GetIndex("B_KAPITELWECHSEL");
+                    if (index >= 0) {
+                        parser->CallFunc(index, p[3].get<int>(), 1 /* NEWWORLD_ZEN */);
+                    }
+                    j["done"] = index >= 0;
+                }
                 else if (kind == "sleep") {
                     // the script function behind the bed menu ("sleep until evening" = PC_Sleep(20))
                     int index = parser->GetIndex("PC_SLEEP");
