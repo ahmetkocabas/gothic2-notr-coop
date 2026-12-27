@@ -109,6 +109,7 @@ namespace GOTHIC_ENGINE {
         WorldShareLoop();
         TimeShareLoop();
         LevelShareLoop();
+        NpcShareLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
         SpellCastProcessorLoop();
@@ -291,6 +292,7 @@ namespace GOTHIC_ENGINE {
         WorldShareReset();
         TimeShareReset();
         LevelShareReset();
+        NpcShareReset();
         if (ServerThread || ClientThread) {
             Myself = new LocalNpc(player, MyselfId);
         }

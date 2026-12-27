@@ -11,6 +11,7 @@ namespace GOTHIC_ENGINE {
     // Config "travelTogether" (default true).
 
     void StorySyncFlush();   // StorySync.cpp: sends changes not sent yet
+    void NpcShareFlush();    // NpcShare.cpp: the same
 
     static bool LevelPending = false;
     static std::string LevelPendingName;
@@ -53,6 +54,7 @@ namespace GOTHIC_ENGINE {
             && LevelKey(levelName) != LevelCurrentKey()) {
             // what changed in the last second would be lost: loading sets a new baseline
             StorySyncFlush();
+            NpcShareFlush();
             json j;
             j["type"] = LEVEL_CHANGE;
             j["id"] = std::string(MyselfId.ToChar());

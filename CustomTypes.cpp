@@ -36,6 +36,10 @@ namespace GOTHIC_ENGINE {
         STORY_RESYNC,
         TIME_SET,        // time and day after a sleep (TimeShare.cpp)
         LEVEL_CHANGE,    // travelling together (LevelShare.cpp)
+        NPC_STATE,       // what dialogs do to NPCs, guild (NpcShare.cpp)
+        NPC_ATTACK,
+        NPC_INSERT,
+        ROOM_GUILD,
     };
 
     struct PlayerHit

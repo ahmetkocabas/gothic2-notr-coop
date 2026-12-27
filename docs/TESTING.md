@@ -94,4 +94,7 @@ from the host, and how the two `GothicCoopStory.json` files differ. Findings: [S
   is connected, so this run does not test dialog joining yet.
 - `"loadSave": <slot>` in `autotest` loads that save right after the start, e.g. a save made
   after the opening talk with Xardas (copy the same `Saves\savegameN` into both test copies).
+- `qa\run_npc.ps1 -Root <root> [-Off] [-FightOnly]`: what dialogs do to NPCs, guild, fights and
+  spawns; `qa\analyze_npc.py` prints PASS/FAIL. After a bot teleport the engine needs up to 15 s to
+  put people back who were there before: wait before poking them.
 - State lines also carry `fps` and `sendQueue`.

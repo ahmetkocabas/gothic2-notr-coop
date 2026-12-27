@@ -8,6 +8,8 @@ namespace GOTHIC_ENGINE {
     void SaveShareApply(json& e);      // SaveShare.cpp
     void TimeShareApply(json& e);      // TimeShare.cpp
     void LevelShareApply(json& e);     // LevelShare.cpp
+    void NpcShareApply(json& e);       // NpcShare.cpp
+    void NpcShareSendFullSoon();       // NpcShare.cpp
 
     void ProcessCoopPacket(json e, ENetEvent packet) {
         auto id = e["id"].get<std::string>();
@@ -24,6 +26,10 @@ namespace GOTHIC_ENGINE {
         }
         if (type == LEVEL_CHANGE) {
             LevelShareApply(e);
+            return;
+        }
+        if (type == NPC_STATE || type == NPC_ATTACK || type == NPC_INSERT || type == ROOM_GUILD) {
+            NpcShareApply(e);
             return;
         }
         if (type == TIME_SET) {
@@ -104,6 +110,7 @@ namespace GOTHIC_ENGINE {
 
             addSyncedNpc(playerName);
             StorySyncOnPlayerJoined();
+            NpcShareSendFullSoon();
             DialogOnPlayerJoined();
 
             auto d = new PeerData();

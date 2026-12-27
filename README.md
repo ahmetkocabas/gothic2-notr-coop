@@ -84,6 +84,7 @@ see Settings).
 | `worldSync` | `true` | Chests (contents, lock) and doors (open/closed, lock) are shared: what one player takes from a chest is gone for everybody |
 | `timeShare` | `true` | When a player sleeps (or the time jumps in any other way), the day and time they end at become everybody's time |
 | `travelTogether` | `true` | When a player goes to another region (Valley of Mines, Jharkendar, Irdorath, or back), everybody follows to the same place, after the dialog they are in |
+| `npcShare` | `true` | What a dialog does to people is shared: an NPC that moves, guides or follows, joining a guild (everybody joins), a fight that breaks out, new NPCs, room access. Same value for everybody |
 | `sharedSaves` | `true` | When the host saves, every player saves into the same slot; when the host loads a slot, everybody loads it (each keeps their own hero) |
 | `rewardMode` | `"all"` | XP and items a player gets during a dialog (quest rewards): `"all"` every player gets the same, `"split"` items stay with the talker and the XP is divided between the players, `"off"` nothing is shared. Items bought in a trade are never shared |
 | `devMenu` | `false` | Testing aid: `devMenuKey` (default F7) opens a menu, 1-9 teleport to places (city, harbour, farms, monastery, pass), 0 refills hit points and mana, S / K go to the nearest chest / door (again: the next one), U unlocks the nearest locked chest or door, Y / L save into / load the slot `devSaveSlot` (default 6), V travels between Khorinis and the Valley of Mines, C starts the next chapter; places can be set with `devLocations` |
@@ -133,7 +134,7 @@ is skipped; the build does not need it.
 - With `spawnAroundPlayers` off, stay within 45 m of the host (or raise the spawn ranges, see
   "NPC range").
 - With `travelTogether` off, stay in the same world: the packets do not say which world a player is in.
-- Guild membership and NPC routine changes (guides, followers) from a dialog happen only on the talker's copy.
+- Items that a dialog puts into the world (9 dialogs) appear only on the talker's copy.
 
 Code and documentation in this repo were written with the help of an AI assistant (Claude);
 commits say so.

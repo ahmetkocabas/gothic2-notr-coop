@@ -324,6 +324,9 @@ namespace GOTHIC_ENGINE {
         return NULL;
     }
 
+    extern bool NpcShareTestDialog;    // NpcShare.cpp
+    void NpcShareLoop();
+
     static void ProbeTalkLoop(long long elapsed) {
         auto& infoMan = oCInformationManager::GetInformationManager();
 
@@ -570,6 +573,43 @@ namespace GOTHIC_ENGINE {
                             player->human_ai->StandActions();
                         }
                         j["assess"] = npc->AssessTalk_S(player);
+                    }
+                }
+                else if (kind == "goto") {
+                    // stand value cm beside an NPC, or where its routine puts it while it is not in the world;
+                    // or at a waypoint
+                    auto npc = ProbeFindNpc(name);
+                    auto wp = npc ? NULL : ogame->GetGameWorld()->wayNet->GetWaypoint(zSTRING(name.c_str()));
+                    j["done"] = npc != NULL || wp != NULL;
+                    if (wp) {
+                        player->SetCollDet(FALSE);
+                        player->SetPositionWorld(wp->GetPositionWorld() + zVEC3(0, 40.f, 0));
+                        player->SetCollDet(TRUE);
+                    }
+                    if (npc) {
+                        auto at = npc->vobLeafList.GetNum() > 0 ? npc->GetPositionWorld() : rtnMan->GetRoutinePos(npc);
+                        player->SetCollDet(FALSE);
+                        player->SetPositionWorld(at + zVEC3((float)p[3].get<int>(), 40.f, 0));
+                        player->SetCollDet(TRUE);
+                        j["at"] = { (int)at[0], (int)at[1], (int)at[2] };
+                        j["inWorld"] = npc->vobLeafList.GetNum() > 0;
+                    }
+                }
+                else if (kind == "info") {
+                    // name "DIA_..._INFO|NPC_INSTANCE": run what a dialog option does, without the dialog
+                    auto bar = name.find('|');
+                    auto npc = bar == std::string::npos ? NULL : ProbeFindNpc(name.substr(bar + 1));
+                    int func = parser->GetIndex(zSTRING(name.substr(0, bar).c_str()));
+                    j["done"] = npc && func > 0;
+                    if (npc && func > 0) {
+                        j["at"] = AutoTestPos(npc);
+                        parser->SetInstance("SELF", npc);
+                        parser->SetInstance("OTHER", player);
+                        parser->SetInstance("HERO", player);
+                        NpcShareTestDialog = true;
+                        NpcShareLoop();       // as in the frames before a real option is picked
+                        parser->CallFunc(func);
+                        NpcShareTestDialog = false;
                     }
                 }
                 else if (kind == "changelevel") {

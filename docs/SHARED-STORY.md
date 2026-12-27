@@ -125,7 +125,7 @@ infos, log topics with entries). Loading a game takes the loaded state as the ne
 
 Not shared on purpose (player-local, configurable with `"storySyncIgnore"`): `ZSTALKBUGFIX`,
 the Claw of Beliar globals, `PLAYER_TALENT*`, `PLAYER_MOBSI*`. Items, gold, XP, learned skills
-and NPC routines are not shared yet.
+and NPC routines are not part of this step (see 6l).
 
 Measured (`qa/run_story.ps1 -StorySync`, two copies on one PC, 2026-11-23):
 
@@ -312,3 +312,35 @@ friend back; no sample in different worlds; 1175 NPCs in Khorinis on both.
   not the script constant 65547) while it sees the player, and gives the seat back when the talk
   script has started. It must not be held before that: a seated NPC that does not see the player
   stands up first, and the talk never starts otherwise (`qa/run_talk.ps1 -SitOnly [-Behind]`).
+
+## 6l. What dialogs do to people (`NpcShare.cpp`, `"npcShare"`)
+
+Counted in GOTHIC.DAT: 368 dialog functions change an NPC's daily routine, 6 make the hero join a
+guild, 171 call `B_Attack`, 31 insert NPCs, 9 change who may enter a room, 9 insert items. Before
+this, all of it happened on the talker's copy only. The host drives the NPCs, so a guide the friend
+had asked did not move, and once one player had joined a guild the shared story refused the other.
+
+- Twice a second every human NPC's routine, flags, type and story marks (AI variables such as
+  `AIV_PARTYMEMBER`) are compared with the last known state; changes go to everybody (`NPC_STATE`).
+  The host sends all of it to a joining player and after a world was loaded.
+- One guild for all. A joining player takes the host's guild, unless the host has none.
+- The scripts of followers and guides mean the local hero (`HERO`). The host remembers whose talk
+  started it and runs `ZS_FOLLOW_PLAYER` / `ZS_GUIDE_PLAYER` with that player's body as `HERO`.
+- When an NPC attacks a client's hero within 4 s of a dialog, the host's NPC attacks that player
+  too. This has to go through the message queue with a target, as `AI_StartState` does it: started
+  directly, `ZS_ATTACK` ends at once.
+- NPCs inserted by a dialog are inserted everywhere, except those of a new chapter: every copy
+  fills its world itself.
+
+Protocol 70. `qa/run_npc.ps1` runs the game's own dialog functions; with `-Off` the feature is off:
+
+| | off | on |
+|---|---|---|
+| Lares, sent as a guide by the friend, walks in the host's world | 0 m | 47 m in 17 s |
+| guild after the friend joined the militia (host / friend) | none / militia | militia / militia |
+| Rosi, asked by the friend, follows | stays | walks to the friend |
+| Moe, provoked by the friend, on the host | stands there | attacks and knocks the friend out |
+| wolves of Bartok's hunt (host / friend) | 3 / 0 | 3 / 3 |
+
+Not tested: the same through real dialogs with the mouse, and a guild joined in chapter 2 or later.
+Items inserted by dialogs are not shared.

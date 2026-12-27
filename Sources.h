@@ -37,6 +37,7 @@
 #include "SaveShare.cpp"
 #include "TimeShare.cpp"
 #include "LevelShare.cpp"
+#include "NpcShare.cpp"
 #include "Plugin.cpp"
 #include "UnionHooks.cpp"
 #pragma endregion

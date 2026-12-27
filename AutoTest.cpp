@@ -256,7 +256,33 @@ namespace GOTHIC_ENGINE {
                     if (UniqueNameToNpcList.count(unique.c_str())) {
                         auto npc = UniqueNameToNpcList[unique.c_str()];
                         watch[unique] = { { "hp", npc->GetAttribute(NPC_ATR_HITPOINTS) }, { "p", AutoTestPos(npc) },
-                            { "inWorld", npc->vobLeafList.GetNum() > 0 }, { "synced", SyncNpcs.count(unique.c_str()) > 0 } };
+                            { "inWorld", npc->vobLeafList.GetNum() > 0 }, { "synced", SyncNpcs.count(unique.c_str()) > 0 },
+                            { "state", std::string(npc->state.curState.name.ToChar()) }, { "party", npc->aiscriptvars[GetAivIndex("AIV_PARTYMEMBER", 15)] },
+                            { "rtn", npc->daily_routine > 0 ? std::string(parser->GetSymbol(npc->daily_routine)->name.ToChar()) : std::string("") },
+                            { "enemy", npc->enemy ? std::string(npc->enemy->GetObjectName().ToChar()) : std::string("") } };
+                        // who it is walking to
+                        auto em = npc->GetEM();
+                        for (int m = 0; m < em->messageList.GetNum(); m++) {
+                            auto move = dynamic_cast<oCMsgMovement*>(em->messageList[m]);
+                            if (move && move->targetVob) {
+                                watch[unique]["goal"] = std::string(move->targetVob->GetObjectName().ToChar());
+                                auto goal = zDYNAMIC_CAST<oCNpc>(move->targetVob);
+                                if (goal) {
+                                    watch[unique]["goal"] = goal == player ? std::string("me") : PlayerNpcs.count(goal) ? std::string(PlayerNpcs[goal].ToChar()) : watch[unique]["goal"].get<std::string>();
+                                }
+                            }
+                        }
+                        if (npc->enemy == player || PlayerNpcs.count(npc->enemy)) {
+                            // why it does or does not strike
+                            json msgs = json::array();
+                            for (int m = 0; m < em->messageList.GetNum(); m++) {
+                                msgs.push_back(std::string(em->messageList[m]->_GetClassDef()->className.ToChar()) + ":" + std::to_string(em->messageList[m]->subType));
+                            }
+                            watch[unique]["fight"] = { { "msgs", msgs }, { "targetInvincible", npc->enemy->aiscriptvars[GetAivIndex("AIV_INVINCIBLE", 4)] },
+                                { "dist", (int)npc->GetDistanceToVob(*npc->enemy) }, { "wmode", npc->GetWeaponMode() }, { "targetState", std::string(npc->enemy->state.curState.name.ToChar()) },
+                                { "targetHp", npc->enemy->GetAttribute(NPC_ATR_HITPOINTS) } };
+                            watch[unique]["enemy"] = npc->enemy == player ? std::string("me") : std::string(PlayerNpcs[npc->enemy].ToChar());
+                        }
                     }
                 }
                 j["watch"] = watch;
@@ -271,6 +297,7 @@ namespace GOTHIC_ENGINE {
                 j["worldNpcs"] = npcs;
             }
             j["talking"] = IsPlayerTalkingWithAnybody();
+            j["guild"] = { player->guild, player->GetTrueGuild() };
             j["syncNpcs"] = (int)SyncNpcs.size();
             j["broadcastNpcs"] = (int)BroadcastNpcs.size();
             j["fps"] = (int)(AutoTestFrames * 1000 / (AutoTestReportEveryMs > 0 ? AutoTestReportEveryMs : 1000));
