@@ -6,6 +6,18 @@ namespace GOTHIC_ENGINE {
     static long long ReviveStartTime = 0;
     static const float REVIVE_RANGE = 300;
 
+    // our fallen hero gets up
+    void HeroStandUp(int hp) {
+        player->StopFaceAni("T_HURT");
+        player->SetWeaponMode2(NPC_WEAPON_NONE);
+        player->ResetPos(player->GetPositionWorld());
+        player->SetAttribute(NPC_ATR_HITPOINTS, 1);
+        player->SetAttribute(NPC_ATR_HITPOINTS, (std::max)(1, hp));
+        if (parser->GetIndex("RX_MULT_REVIVEHERO") >= 0) {
+            parser->CallFuncByName("RX_Mult_ReviveHero");
+        }
+    }
+
     static std::string ReviveKeyName() {
         auto key = CoopConfig.value("revivePlayerKey", std::string("KEY_F4"));
         return key.rfind("KEY_", 0) == 0 ? key.substr(4) : key;

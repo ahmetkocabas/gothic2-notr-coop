@@ -2,8 +2,10 @@
 # connects, both are teleported to the city market; then the bot does nothing more. The host window
 # goes to the left edge of the screen, the friend window to the right edge. The games keep running
 # (pids in running_pids.txt). F7 = developer menu. D:\GothicCoop\oyna.bat runs this.
+# -LaresGuide: 30 s after the load the host sets the two story variables Lares needs before he shows the
+# way to Onar's farm (normally a longer quest); the story sync brings them to the friend.
 param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2,
-      [string]$Dll = "")
+      [string]$Dll = "", [switch]$LaresGuide)
 $ErrorActionPreference = "Stop"
 # $PSScriptRoot is empty in a parameter default under Windows PowerShell 5.1
 if (-not $Dll) { $Dll = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..\Bin\GothicCoop.dll" }
@@ -19,6 +21,9 @@ function Write-Config($dir, $role, $nick, $startAfter, $tp) {
         reinitPlayersKey = "KEY_F3"; revivePlayerKey = "KEY_F4"
         autotest = [ordered]@{ role = $role; allowMultiInstance = $true; startAfterMs = $startAfter; reportEveryMs = 1000
             loadSave = $SaveSlot; nearRadius = 3000; teleports = @(, $tp) }
+    }
+    if ($LaresGuide -and $role -eq "server") {
+        $cfg.autotest.pokes = @(@(30000, "int", "LARES_CANBRINGSCTOPLACES", 1), @(30000, "int", "LARES_WAYTOONAR", 1))
     }
     [IO.File]::WriteAllText("$dir\System\GothicCoopConfig.json", ($cfg | ConvertTo-Json -Depth 6))
 }

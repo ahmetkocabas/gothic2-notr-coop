@@ -11,6 +11,8 @@ namespace GOTHIC_ENGINE {
     // Host only. Config: "spawnAroundPlayers" (default true; the same value for every
     // player: a client uses it to know whether the host covers the area around it).
 
+    bool NpcShareKeepsInWorld(oCNpc* npc);   // NpcShare.cpp
+
     static bool SpawnConfigRead = false;
     static bool SpawnAroundPlayers = true;
     static bool SpawnInExtraCheck = false;
@@ -130,6 +132,9 @@ namespace GOTHIC_ENGINE {
     int __fastcall oCSpawnManager_CheckRemoveNpc(oCSpawnManager* _this, void* vtable, oCNpc* npc) {
         if (!SpawnConfigRead) {
             SpawnReadConfig();
+        }
+        if (NpcShareKeepsInWorld(npc)) {
+            return FALSE;
         }
         if (SpawnAroundPlayers && ServerThread && npc) {
             float range = oCSpawnManager::GetRemoveRange();

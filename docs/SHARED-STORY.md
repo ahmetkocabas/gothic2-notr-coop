@@ -326,6 +326,9 @@ had asked did not move, and once one player had joined a guild the shared story 
 - One guild for all. A joining player takes the host's guild, unless the host has none.
 - The scripts of followers and guides mean the local hero (`HERO`). The host remembers whose talk
   started it and runs `ZS_FOLLOW_PLAYER` / `ZS_GUIDE_PLAYER` with that player's body as `HERO`.
+- What makes a guide wait is its perception of the hero (8 m behind). It never perceives another
+  player's body, so the host reports that body to it once a second. Guides and companions of another
+  player are also not taken out of the world: the engine would put them back only at the end of the way.
 - When an NPC attacks a client's hero within 4 s of a dialog, the host's NPC attacks that player
   too. This has to go through the message queue with a target, as `AI_StartState` does it: started
   directly, `ZS_ATTACK` ends at once.

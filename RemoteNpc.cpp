@@ -1,6 +1,7 @@
 namespace GOTHIC_ENGINE {
     static void RewardGiveXp(int xp);    // RewardShare.cpp
     bool SpawnCoversPlayers();           // SpawnShare.cpp
+    void HeroStandUp(int hp);            // ReviveFriendLoop.cpp
 
     class RemoteNpc
     {
@@ -753,14 +754,7 @@ namespace GOTHIC_ENGINE {
             auto name = update["name"].get<std::string>();
 
             if (player->IsDead() && name.compare(MyselfId) == 0) {
-                player->StopFaceAni("T_HURT");
-                player->SetWeaponMode2(NPC_WEAPON_NONE);
-                player->ResetPos(player->GetPositionWorld());
-                player->SetAttribute(NPC_ATR_HITPOINTS, 1);
-                player->SetAttribute(NPC_ATR_HITPOINTS, (std::max)(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 2));
-                if (parser->GetIndex("RX_MULT_REVIVEHERO") >= 0) {
-                    parser->CallFuncByName("RX_Mult_ReviveHero");
-                }
+                HeroStandUp(player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 2);
                 ChatLog("You are back on your feet!");
                 WorldTestLog(json({ { "event", "revived_here" }, { "hp", player->GetAttribute(NPC_ATR_HITPOINTS) } }));
             }

@@ -22,6 +22,8 @@ namespace GOTHIC_ENGINE {
     };
     static const int DevNumberKeys[10] = { KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9 };
     std::string WorldTeleportNearForDev(bool chest, int n, const zVEC3& from);
+    void WorldTestLog(json j);
+    void HeroStandUp(int hp);
     json WorldPokeForTest(const std::string& what);
     // S / K: nearest chest / door; pressed again within 60 s: the next one from the same start
     static int DevMobKind = -1;
@@ -94,6 +96,54 @@ namespace GOTHIC_ENGINE {
         }
         DevTourLastMs = CurrentMs;
         DevTeleport(DevLocations[DevTourNext++]);
+    }
+
+    static oCItem* DevGive(const char* name, int count) {
+        int index = parser->GetIndex(name);
+        if (index < 0) {
+            return NULL;
+        }
+        auto have = player->IsInInv(index, 1);
+        int missing = count - (have ? have->amount : 0);
+        if (missing > 0) {
+            player->CreateItems(index, missing);
+        }
+        return player->IsInInv(index, 1);
+    }
+
+    // a hero who does not die while something is being tested
+    void DevStrongHero() {
+        if (player->IsDead()) {
+            HeroStandUp(1);
+        }
+        player->SetAttribute(NPC_ATR_STRENGTH, 250);
+        player->SetAttribute(NPC_ATR_DEXTERITY, 250);
+        player->SetAttribute(NPC_ATR_HITPOINTSMAX, 2000);
+        player->SetAttribute(NPC_ATR_HITPOINTS, 2000);
+        player->SetAttribute(NPC_ATR_MANAMAX, 1000);
+        player->SetAttribute(NPC_ATR_MANA, 1000);
+        for (int talent : { oCNpcTalent::NPC_TAL_1H, oCNpcTalent::NPC_TAL_2H, oCNpcTalent::NPC_TAL_BOW, oCNpcTalent::NPC_TAL_CROSSBOW }) {
+            player->hitChance[talent] = 100;
+            player->SetTalentSkill(talent, 2);
+        }
+        for (auto name : { "ITAR_DJG_H", "ITMW_1H_SPECIAL_04", "ITRW_BOW_H_04" }) {
+            auto item = DevGive(name, 1);
+            if (item && !item->HasFlag(1 << 30)) {    // not worn yet
+                player->Equip(item);
+            }
+        }
+        DevGive("ITMW_2H_SPECIAL_04", 1);
+        DevGive("ITRW_ARROW", 200);
+        DevGive("ITPO_HEALTH_03", 20);
+        DevGive("ITPO_MANA_03", 20);
+        DevGive("ITKE_LOCKPICK", 30);
+        DevGive("ITMI_GOLD", 5000);
+        DevSay("Strong hero: 2000 hit points, best armor and weapons, potions, gold");
+        auto armor = player->GetEquippedArmor();
+        auto weapon = player->GetEquippedMeleeWeapon();
+        WorldTestLog(json({ { "event", "dev_strong" }, { "hp", player->GetAttribute(NPC_ATR_HITPOINTS) },
+            { "armor", armor ? armor->GetInstanceName().ToChar() : "" }, { "weapon", weapon ? weapon->GetInstanceName().ToChar() : "" },
+            { "edge", player->protection[oEDamageIndex_Edge] } }));
     }
 
     void DevMenuLoop() {
@@ -184,7 +234,15 @@ namespace GOTHIC_ENGINE {
                 DevOpen = false;
                 return;
             }
+            if (zinput->KeyToggled(KEY_G)) {
+                DevOpen = false;
+                DevStrongHero();
+                return;
+            }
             if (zinput->KeyToggled(DevNumberKeys[0])) {
+                if (player->IsDead()) {
+                    HeroStandUp(1);     // hit points alone would leave it lying there
+                }
                 player->SetAttribute(NPC_ATR_HITPOINTS, player->GetAttribute(NPC_ATR_HITPOINTSMAX));
                 player->SetAttribute(NPC_ATR_MANA, player->GetAttribute(NPC_ATR_MANAMAX));
                 DevSay("Hit points and mana refilled");
@@ -202,7 +260,9 @@ namespace GOTHIC_ENGINE {
                 screen->Print(300, y, zSTRING((std::to_string(i + 1) + "  " + DevLocations[i].first).c_str()));
             }
             y += 250;
-            screen->Print(300, y, zSTRING("0  Refill hit points and mana"));
+            screen->Print(300, y, zSTRING("0  Refill hit points and mana (gets a fallen hero up)"));
+            y += 250;
+            screen->Print(300, y, zSTRING("G  Strong hero: 2000 hit points, best armor and weapons"));
             y += 250;
             screen->Print(300, y, zSTRING("S  Nearest chest (again: the next one)"));
             y += 250;

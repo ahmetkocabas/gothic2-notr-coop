@@ -26,6 +26,7 @@ namespace GOTHIC_ENGINE {
     // test the client-to-host direction of story sync without a dialog
     static std::vector<json> ProbePokes;
     json WorldPokeForTest(const std::string& what);
+    void DevStrongHero();                             // DevMenu.cpp
     json TimeSetForTest(int hour);                    // TimeShare.cpp   // WorldShare.cpp
     static size_t ProbeNextPoke = 0;
     static size_t ProbeNextTalk = 0;
@@ -519,6 +520,10 @@ namespace GOTHIC_ENGINE {
                 else if (kind == "die") {
                     player->SetAttribute(NPC_ATR_HITPOINTS, 0);
                     player->DoDie(player);
+                    j["done"] = true;
+                }
+                else if (kind == "strong") {
+                    DevStrongHero();
                     j["done"] = true;
                 }
                 else if (kind == "revive") {

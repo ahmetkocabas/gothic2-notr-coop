@@ -434,6 +434,24 @@ namespace GOTHIC_ENGINE {
         Ivk_oCPortalRoomManager_AssignPortalToGuild(_this, room, guild);
     }
 
+    // host: the body of the player who made this NPC follow or guide, fallen or not (the NPC stays
+    // with it until somebody helps the player up); NULL if that is our own hero
+    static oCNpc* NpcShareLeaderOf(oCNpc* npc) {
+        auto unique = NpcToUniqueNameList.find(npc);
+        auto leader = unique == NpcToUniqueNameList.end() ? NpcShareLeader.end() : NpcShareLeader.find(unique->second);
+        if (leader == NpcShareLeader.end() || !PlayerNameToNpc.count(leader->second)) {
+            return NULL;
+        }
+        return PlayerNameToNpc[leader->second];
+    }
+
+    // Host: a guide or companion of another player stays in the world. The engine takes NPCs out 50 m
+    // from every player and puts them back only where their routine leads: at the end of the way.
+    bool NpcShareKeepsInWorld(oCNpc* npc) {
+        return ServerThread && npc && !NpcShareLeader.empty() && !npc->IsDead()
+            && npc->aiscriptvars[GetAivIndex("AIV_PARTYMEMBER", 15)] && NpcShareLeaderOf(npc);
+    }
+
     // host: the body of the player this NPC follows or guides; NULL if that is our own hero
     static oCNpc* NpcShareLeaderBody(oCNpc* npc) {
         if (!ServerThread || NpcShareLeader.empty() || !npc || !npc->state.curState.valid) {
@@ -443,13 +461,25 @@ namespace GOTHIC_ENGINE {
         if (!state.CompareI("ZS_FOLLOW_PLAYER") && !state.CompareI("ZS_GUIDE_PLAYER")) {
             return NULL;
         }
-        auto unique = NpcToUniqueNameList.find(npc);
-        auto leader = unique == NpcToUniqueNameList.end() ? NpcShareLeader.end() : NpcShareLeader.find(unique->second);
-        if (leader == NpcShareLeader.end() || !PlayerNameToNpc.count(leader->second)) {
-            return NULL;
+        return NpcShareLeaderOf(npc);
+    }
+
+    int __fastcall oCNpc_AssessPlayer_S(oCNpc*, void*, oCNpc*);
+    CInvoke<int(__thiscall*)(oCNpc*, oCNpc*)> Ivk_oCNpc_AssessPlayer_S(0x0075A740, &oCNpc_AssessPlayer_S);
+
+    // A guide walks its whole way in one go; what makes it wait is that it notices its hero more
+    // than 8 m behind (B_AssessGuidePlayer, once a second). It never notices another player's body.
+    static void NpcShareGuideLooksBack(oCNpc* npc, oCNpc* leader) {
+        static std::map<oCNpc*, long long> lastMs;
+        if (!npc->state.curState.name.CompareI("ZS_GUIDE_PLAYER") || CurrentMs - lastMs[npc] < 1000
+            || npc->vobLeafList.GetNum() == 0 || npc->IsUnconscious() || npc->IsDead()) {
+            return;
         }
-        auto body = PlayerNameToNpc[leader->second];
-        return body && !body->IsDead() ? body : NULL;
+        lastMs[npc] = CurrentMs;
+        // nearer than 8 m the script greets or judges the player: that belongs to the player's own game
+        if (npc->GetDistanceToVob(*leader) > 800.f) {
+            Ivk_oCNpc_AssessPlayer_S(npc, leader);
+        }
     }
 
     int __fastcall oCNpc_States_DoAIState(oCNpc_States*, void*);
@@ -460,14 +490,13 @@ namespace GOTHIC_ENGINE {
             return Ivk_oCNpc_States_DoAIState(_this);
         }
         parser->SetInstance("HERO", leader);
+        NpcShareGuideLooksBack(_this->npc, leader);
         int result = Ivk_oCNpc_States_DoAIState(_this);
         parser->SetInstance("HERO", player);
         return result;
     }
 
     // our hero comes near somebody who follows or guides another player: that would stop it
-    int __fastcall oCNpc_AssessPlayer_S(oCNpc*, void*, oCNpc*);
-    CInvoke<int(__thiscall*)(oCNpc*, oCNpc*)> Ivk_oCNpc_AssessPlayer_S(0x0075A740, &oCNpc_AssessPlayer_S);
     int __fastcall oCNpc_AssessPlayer_S(oCNpc* _this, void* vtable, oCNpc* other) {
         if (NpcShareLeaderBody(_this)) {
             return FALSE;
