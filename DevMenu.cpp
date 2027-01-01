@@ -136,13 +136,15 @@ namespace GOTHIC_ENGINE {
         DevGive("ITRW_ARROW", 200);
         DevGive("ITPO_HEALTH_03", 20);
         DevGive("ITPO_MANA_03", 20);
+        auto speed = DevGive("ITPO_SPEED", 20);
         DevGive("ITKE_LOCKPICK", 30);
         DevGive("ITMI_GOLD", 5000);
-        DevSay("Strong hero: 2000 hit points, best armor and weapons, potions, gold");
+        DevSay("Strong hero: 2000 hit points, best armor and weapons, potions (speed too), gold");
         auto armor = player->GetEquippedArmor();
         auto weapon = player->GetEquippedMeleeWeapon();
         WorldTestLog(json({ { "event", "dev_strong" }, { "hp", player->GetAttribute(NPC_ATR_HITPOINTS) },
             { "armor", armor ? armor->GetInstanceName().ToChar() : "" }, { "weapon", weapon ? weapon->GetInstanceName().ToChar() : "" },
+            { "speed", speed ? speed->amount : 0 },
             { "edge", player->protection[oEDamageIndex_Edge] } }));
     }
 

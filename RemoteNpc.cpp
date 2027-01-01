@@ -1,6 +1,7 @@
 namespace GOTHIC_ENGINE {
     static void RewardGiveXp(int xp);    // RewardShare.cpp
     bool SpawnCoversPlayers();           // SpawnShare.cpp
+    void SpawnInsertAnywhere(oCNpc* npc, const zVEC3& pos);
     void HeroStandUp(int hp);            // ReviveFriendLoop.cpp
 
     class RemoteNpc
@@ -920,7 +921,12 @@ namespace GOTHIC_ENGINE {
                 npc = dynamic_cast<oCNpc*>(ogame->GetGameWorld()->CreateVob(zTVobType::zVOB_TYPE_NSC, instanceId));
             }
 
-            ogame->spawnman->InsertNpc(npc, *lastPositionFromServer);
+            if (SpawnCoversPlayers()) {
+                SpawnInsertAnywhere(npc, *lastPositionFromServer);
+            }
+            else {
+                ogame->spawnman->InsertNpc(npc, *lastPositionFromServer);
+            }
             isSpawned = true;
             npc->name[0] = playerNickname.IsEmpty() ? zSTRING(name) : playerNickname;
 

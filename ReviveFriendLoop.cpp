@@ -6,8 +6,33 @@ namespace GOTHIC_ENGINE {
     static long long ReviveStartTime = 0;
     static const float REVIVE_RANGE = 300;
 
+    // Our hero has fallen and nobody helped it up yet. A level-up gives hit points to a fallen hero too
+    // (shared XP: the others go on fighting). With more than 0 it counted as alive everywhere, but still
+    // lay there: it could not move and nobody could help it up. So it stays at 0 until it stands up.
+    static bool HeroIsDown = false;
+
+    void HeroDownReset() {
+        HeroIsDown = false;
+    }
+
+    void HeroDownLoop() {
+        if (!player || IsLoadingLevel || (!ServerThread && !ClientThread)) {
+            HeroIsDown = false;
+            return;
+        }
+        int hp = player->GetAttribute(NPC_ATR_HITPOINTS);
+        if (hp <= 0) {
+            HeroIsDown = true;
+        }
+        else if (HeroIsDown) {
+            player->SetAttribute(NPC_ATR_HITPOINTS, 0);
+            WorldTestLog(json({ { "event", "hero_stays_down" }, { "hpGained", hp } }));
+        }
+    }
+
     // our fallen hero gets up
     void HeroStandUp(int hp) {
+        HeroIsDown = false;
         player->StopFaceAni("T_HURT");
         player->SetWeaponMode2(NPC_WEAPON_NONE);
         player->ResetPos(player->GetPositionWorld());
@@ -64,6 +89,7 @@ namespace GOTHIC_ENGINE {
 
     void ReviveFriendLoop() {
         PluginState = "ReviveFriendLoop";
+        HeroDownLoop();    // again: rewards of other players were applied since the start of the loop
 
         if (WorldEditMode || (!ServerThread && !ClientThread) || !player || !Myself || IsLoadingLevel) {
             ReviveStartTime = 0;

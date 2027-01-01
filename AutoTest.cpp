@@ -14,6 +14,7 @@ namespace GOTHIC_ENGINE {
     void StoryProbeLoop(long long elapsed, bool sessionStarted);
     static json StoryNearNpcs();
     static json StoryNearFriends();
+    static std::string ProbeActiveAni(oCNpc* npc);
     static int ProbeNearRadiusValue();
 
     static bool AutoTestEnabled = false;
@@ -48,7 +49,7 @@ namespace GOTHIC_ENGINE {
         f << j.dump(-1, ' ', false, json::error_handler_t::replace) << "\n";
     }
 
-    static json AutoTestPos(oCNpc* npc) {
+    static json AutoTestPos(zCVob* npc) {
         auto p = npc->GetPositionWorld();
         return json::array({ (int)p[0], (int)p[1], (int)p[2] });
     }
@@ -262,6 +263,22 @@ namespace GOTHIC_ENGINE {
                             { "enemy", npc->enemy ? std::string(npc->enemy->GetObjectName().ToChar()) : std::string("") } };
                         // who it is walking to
                         auto em = npc->GetEM();
+                        if (CoopConfig["autotest"].value("watchMore", false)) {
+                            json all = json::array();
+                            for (int m = 0; m < em->messageList.GetNum(); m++) {
+                                auto msg = em->messageList[m];
+                                all.push_back(std::string(msg->_GetClassDef()->className.ToChar()) + ":" + std::to_string(msg->subType));
+                            }
+                            watch[unique]["msgs"] = all;
+                            watch[unique]["phase"] = npc->state.curState.phase;
+                            watch[unique]["next"] = npc->state.nextState.valid;
+                            watch[unique]["sleep"] = (int)npc->sleepingMode;
+                            watch[unique]["bs"] = npc->GetBodyState();
+                            watch[unique]["ani"] = ProbeActiveAni(npc);
+                            for (auto& pn : PlayerNpcs) {
+                                watch[unique]["body"] = { { "p", AutoTestPos(pn.first) }, { "hp", pn.first->GetAttribute(NPC_ATR_HITPOINTS) }, { "inWorld", pn.first->vobLeafList.GetNum() > 0 } };
+                            }
+                        }
                         for (int m = 0; m < em->messageList.GetNum(); m++) {
                             auto move = dynamic_cast<oCMsgMovement*>(em->messageList[m]);
                             if (move && move->targetVob) {
@@ -295,6 +312,13 @@ namespace GOTHIC_ENGINE {
                     npcs++;
                 }
                 j["worldNpcs"] = npcs;
+            }
+            if (CoopConfig["autotest"].value("watchMore", false)) {
+                // where the engine thinks we are: it puts NPCs into the world around the camera
+                auto cam = ogame->GetCameraVob();
+                auto at = ogame->spawnman->camPos;
+                j["camera"] = cam ? AutoTestPos(cam) : json();
+                j["spawnAround"] = { (int)at[0], (int)at[1], (int)at[2] };
             }
             j["talking"] = IsPlayerTalkingWithAnybody();
             j["guild"] = { player->guild, player->GetTrueGuild() };

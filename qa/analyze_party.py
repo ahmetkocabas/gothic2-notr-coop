@@ -39,6 +39,7 @@ check("friend finds the body", bool(a and b) and b["hp"] == 0 and b["inWorld"] a
 a, b = at(H, 70), at(C, 70)
 check("friend down on both", b["hp"] == 0 and a["players"][0]["hp"] == 0, f"{b['hp']} / {a['players'][0]['hp']}")
 a, b = at(H, 82), at(C, 82)
+check("the level-up while down gave it no hit points", any(e.get("event") == "hero_stays_down" for e in C) and at(C, 70)["xp"] >= at(C, 60)["xp"] + 3000, f"xp {at(C, 60)['xp']} -> {at(C, 70)['xp']}")
 check("friend up again on both", b["hp"] > 0 and a["players"][0]["hp"] > 0, f"{b['hp']} / {a['players'][0]['hp']}")
 a, b = at(H, 92), at(C, 92)
 d = math.dist(a["players"][0]["pos"], b["me"]) / 100 if a["players"] else -1
@@ -53,3 +54,4 @@ for p in [e for e in C if e.get("event") == "poke" and e["kind"] == "slay"]:
                 if n.get("u") == p["npc"]:
                     seen[round(T(e))] = n["hp"]
     check("friend's far kill dies on the host", bool(seen) and list(seen.values())[0] == 0, f"{p['npc']} {list(seen.items())[:3]}")
+check("strong hero (F7, G) has speed potions", any(e.get("event") == "dev_strong" and e.get("speed") == 20 for e in C))

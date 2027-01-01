@@ -329,6 +329,13 @@ had asked did not move, and once one player had joined a guild the shared story 
 - What makes a guide wait is its perception of the hero (8 m behind). It never perceives another
   player's body, so the host reports that body to it once a second. Guides and companions of another
   player are also not taken out of the world: the engine would put them back only at the end of the way.
+- Who a guide or companion belongs to is kept by each player in `COOP.JSON` beside its own save (player
+  ids are given anew each time). After a load, a level change or joining, the player tells the host
+  again; until then the NPC waits where it is, unless the host's own hero comes to it.
+- The engine's `InsertNpc` silently does nothing more than 45 m from the camera, so a player who joined
+  or loaded far from the host had no body there. The host now inserts it as if the camera were there.
+- A client in a dialog saves when the dialog is over. Saved during it, the copy kept a dead dialog
+  camera at the origin of the map, and people 50 m from there vanished, also after a restart.
 - When an NPC attacks a client's hero within 4 s of a dialog, the host's NPC attacks that player
   too. This has to go through the message queue with a target, as `AI_StartState` does it: started
   directly, `ZS_ATTACK` ends at once.

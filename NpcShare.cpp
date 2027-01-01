@@ -45,6 +45,10 @@ namespace GOTHIC_ENGINE {
     static long long NpcShareFullAtMs = 0;       // host: send everything at this time
     static bool NpcShareAskFull = false;         // client: ask the host for everything
     static std::map<string, string> NpcShareLeader;   // NPC -> the player it follows or guides
+    // "WORLD|NPC": who the guides and companions belong to. Every player keeps this beside its own
+    // save, so it survives loading and a restart: the player ids are given anew each time.
+    static std::set<std::string> NpcShareMine;        // they follow or guide our hero
+    static std::set<std::string> NpcShareOthers;      // they follow or guide another player
     static bool NpcShareApplying = false;
     bool NpcShareTestDialog = false;             // a test runs a dialog function without a dialog
 
@@ -119,6 +123,92 @@ namespace GOTHIC_ENGINE {
         WorldTestLog(t);
     }
 
+    static std::string NpcShareKey(const string& unique) {
+        return LevelCurrentKey() + "|" + std::string(string(unique).ToChar());
+    }
+
+    static void NpcShareSetOwner(const string& unique, bool mine) {
+        (mine ? NpcShareMine : NpcShareOthers).insert(NpcShareKey(unique));
+        (mine ? NpcShareOthers : NpcShareMine).erase(NpcShareKey(unique));
+    }
+
+    // the names of a set that are in this world
+    static std::vector<std::string> NpcShareHere(const std::set<std::string>& keys) {
+        std::vector<std::string> names;
+        auto prefix = LevelCurrentKey() + "|";
+        for (auto& key : keys) {
+            if (key.compare(0, prefix.size(), prefix) == 0) {
+                names.push_back(key.substr(prefix.size()));
+            }
+        }
+        return names;
+    }
+
+    // forget those who went back to their own life
+    static void NpcSharePruneOwners() {
+        if (!ogame || !ogame->GetGameWorld()) {
+            return;
+        }
+        for (auto keys : { &NpcShareMine, &NpcShareOthers }) {
+            for (auto& name : NpcShareHere(*keys)) {
+                string unique(name.c_str());
+                if (UniqueNameToNpcList.count(unique) && !UniqueNameToNpcList[unique]->aiscriptvars[GetAivIndex("AIV_PARTYMEMBER", 15)]) {
+                    keys->erase(NpcShareKey(unique));
+                }
+            }
+        }
+    }
+
+    static std::string NpcShareSavePath(int slot) {
+        return std::string(GothicExeFolderPath) + "\\..\\Saves\\" + (slot > 0 ? "savegame" + std::to_string(slot) : std::string("quicksave")) + "\\COOP.JSON";
+    }
+
+    void NpcShareWriteSave(int slot) {
+        if (slot < 0) {
+            return;    // a level change, not a save
+        }
+        NpcSharePruneOwners();
+        std::ofstream f(NpcShareSavePath(slot));
+        f << json({ { "mine", NpcShareMine }, { "others", NpcShareOthers } }).dump();
+    }
+
+    // before the load: NpcShareReset uses it when the world is there
+    void NpcShareReadSave(int slot) {
+        if (slot < 0) {
+            return;
+        }
+        NpcShareMine.clear();
+        NpcShareOthers.clear();
+        try {
+            std::ifstream f(NpcShareSavePath(slot));
+            if (f.good()) {
+                auto j = json::parse(f);
+                NpcShareMine = j.value("mine", std::set<std::string>());
+                NpcShareOthers = j.value("others", std::set<std::string>());
+            }
+        }
+        catch (...) {
+            // a save without this file, or a damaged one: nobody follows another player
+        }
+        WorldTestLog(json({ { "event", "npc_owners_loaded" }, { "slot", slot }, { "mine", NpcShareMine }, { "others", NpcShareOthers } }));
+    }
+
+    // client: the host has to know again who follows or guides us
+    static void NpcShareClaimMine() {
+        NpcSharePruneOwners();
+        auto names = NpcShareHere(NpcShareMine);
+        if (names.empty()) {
+            return;
+        }
+        json j;
+        j["type"] = NPC_STATE;
+        j["id"] = std::string(MyselfId.ToChar());
+        j["world"] = LevelCurrentKey();
+        j["leads"] = names;
+        ReadyToSendJsons.enqueue(j);
+        WorldTestLog(json({ { "event", "npc_claim_sent" }, { "npcs", names } }));
+    }
+
     // host: a player joined, or a world was loaded
     void NpcShareSendFullSoon() {
         NpcShareFullAtMs = GetCurrentMs() + 1500;
@@ -129,6 +219,11 @@ namespace GOTHIC_ENGINE {
         NpcShareBase.clear();
         NpcShareAttackers.clear();
         NpcShareLeader.clear();
+        if (ogame && ogame->GetGameWorld()) {
+            for (auto& name : NpcShareHere(NpcShareOthers)) {
+                NpcShareLeader[string(name.c_str())] = "";    // it waits until its player says so
+            }
+        }
         if (ServerThread) {
             NpcShareSendFullSoon();
         }
@@ -164,6 +259,7 @@ namespace GOTHIC_ENGINE {
                 npcs[std::string(string(pair.first).ToChar())] = NpcShareToJson(now);
                 if (known && base->second.routine != now.routine) {
                     NpcShareLeader.erase(pair.first);    // our own hero is the leader now
+                    NpcShareSetOwner(pair.first, true);
                 }
             }
             NpcShareBase[pair.first] = now;
@@ -233,6 +329,32 @@ namespace GOTHIC_ENGINE {
         }
     }
 
+    // Host: a guide or companion of another player stays in the world. The engine takes NPCs out 50 m
+    // from every player and puts them back only where their routine leads: at the end of the way.
+    bool NpcShareKeepsInWorld(oCNpc* npc) {
+        if (!ServerThread || !npc || NpcShareLeader.empty() || npc->IsDead() || !npc->aiscriptvars[GetAivIndex("AIV_PARTYMEMBER", 15)]) {
+            return false;
+        }
+        auto unique = NpcToUniqueNameList.find(npc);
+        return unique != NpcToUniqueNameList.end() && NpcShareLeader.count(unique->second);
+    }
+
+    // after a load the engine has them out of the world when our hero is far away
+    static void NpcSharePutBack() {
+        for (auto& pair : NpcShareLeader) {
+            auto npc = UniqueNameToNpcList.count(pair.first) ? UniqueNameToNpcList[pair.first] : NULL;
+            if (!NpcShareKeepsInWorld(npc) || npc->vobLeafList.GetNum() > 0) {
+                continue;
+            }
+            auto at = npc->GetPositionWorld();
+            if (at.LengthApprox() < 1.f) {
+                continue;    // never was in the world
+            }
+            SpawnInsertAnywhere(npc, at);
+            WorldTestLog(json({ { "event", "npc_put_back" }, { "npc", std::string(string(pair.first).ToChar()) }, { "done", npc->vobLeafList.GetNum() > 0 } }));
+        }
+    }
+
     void NpcShareLoop() {
         if (!NpcShareOn()) {
             return;
@@ -247,6 +369,7 @@ namespace GOTHIC_ENGINE {
         if (CurrentMs - NpcShareLastMs >= 500 && !UniqueNameToNpcList.empty()) {
             NpcShareLastMs = CurrentMs;
             NpcShareStep(false);
+            NpcSharePutBack();
         }
     }
 
@@ -273,6 +396,17 @@ namespace GOTHIC_ENGINE {
             return;
         }
         auto from = string(e.value("id", std::string("")).c_str());
+        if (e.contains("leads")) {
+            if (ServerThread && e.value("world", std::string("")) == LevelCurrentKey()) {
+                for (auto& name : e["leads"]) {
+                    string unique(name.get<std::string>().c_str());
+                    NpcShareLeader[unique] = from;
+                    NpcShareSetOwner(unique, false);
+                }
+                WorldTestLog(json({ { "event", "npc_claim_applied" }, { "from", std::string(from.ToChar()) }, { "npcs", e["leads"] } }));
+            }
+            return;
+        }
         bool full = e.value("full", false);
         int guild = e.value("guild", -1);
         // a host without a guild does not take a joining player's guild away
@@ -308,6 +442,7 @@ namespace GOTHIC_ENGINE {
                 npc->state.ChangeRoutine(routine);
                 if (!full) {
                     NpcShareLeader[unique] = from;
+                    NpcShareSetOwner(unique, false);
                 }
                 // what AI_ContinueRoutine does after a dialog; whoever talks to us goes afterwards
                 if (npc != partner && !npc->IsDead() && !npc->IsUnconscious()) {
@@ -320,6 +455,9 @@ namespace GOTHIC_ENGINE {
         }
         WorldTestLog(json({ { "event", "npc_state_applied" }, { "from", std::string(from.ToChar()) }, { "full", full },
             { "npcs", applied }, { "routines", routines } }));
+        if (full && ClientThread) {
+            NpcShareClaimMine();
+        }
     }
 
     static void NpcShareApplyAttack(json& e) {
@@ -445,13 +583,6 @@ namespace GOTHIC_ENGINE {
         return PlayerNameToNpc[leader->second];
     }
 
-    // Host: a guide or companion of another player stays in the world. The engine takes NPCs out 50 m
-    // from every player and puts them back only where their routine leads: at the end of the way.
-    bool NpcShareKeepsInWorld(oCNpc* npc) {
-        return ServerThread && npc && !NpcShareLeader.empty() && !npc->IsDead()
-            && npc->aiscriptvars[GetAivIndex("AIV_PARTYMEMBER", 15)] && NpcShareLeaderOf(npc);
-    }
-
     // host: the body of the player this NPC follows or guides; NULL if that is our own hero
     static oCNpc* NpcShareLeaderBody(oCNpc* npc) {
         if (!ServerThread || NpcShareLeader.empty() || !npc || !npc->state.curState.valid) {
@@ -482,9 +613,39 @@ namespace GOTHIC_ENGINE {
         }
     }
 
+    // Host: its player is not here (not connected again yet, or gone). It waits where it is, or it
+    // would go the whole way alone. When our own hero comes to it, it goes with us until then.
+    static bool NpcShareWaitsForOwner(oCNpc* npc) {
+        static std::set<oCNpc*> stopped;
+        if (!ServerThread || NpcShareLeader.empty() || !npc || !npc->state.curState.valid
+            || (!npc->state.curState.name.CompareI("ZS_FOLLOW_PLAYER") && !npc->state.curState.name.CompareI("ZS_GUIDE_PLAYER"))) {
+            return false;
+        }
+        auto unique = NpcToUniqueNameList.find(npc);
+        auto leader = unique == NpcToUniqueNameList.end() ? NpcShareLeader.end() : NpcShareLeader.find(unique->second);
+        if (leader == NpcShareLeader.end() || PlayerNameToNpc.count(leader->second)) {
+            stopped.erase(npc);
+            return false;
+        }
+        if (npc->GetDistanceToVob(*player) < 800.f) {
+            NpcShareLeader.erase(leader);
+            stopped.erase(npc);
+            return false;
+        }
+        if (stopped.insert(npc).second) {
+            npc->GetEM()->KillMessages();    // the way it was walking
+            npc->ClearEM();
+        }
+        // let it begin the state or go over to another one (a fight); only its loop has to wait
+        return npc->state.curState.phase == 0 && !npc->state.nextState.valid;
+    }
+
     int __fastcall oCNpc_States_DoAIState(oCNpc_States*, void*);
     CInvoke<int(__thiscall*)(oCNpc_States*)> Ivk_oCNpc_States_DoAIState(0x0076D1A0, &oCNpc_States_DoAIState);
     int __fastcall oCNpc_States_DoAIState(oCNpc_States* _this, void* vtable) {
+        if (NpcShareWaitsForOwner(_this->npc)) {
+            return FALSE;
+        }
         auto leader = NpcShareLeaderBody(_this->npc);
         if (!leader) {
             return Ivk_oCNpc_States_DoAIState(_this);

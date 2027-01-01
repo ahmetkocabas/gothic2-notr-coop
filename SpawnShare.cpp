@@ -30,6 +30,17 @@ namespace GOTHIC_ENGINE {
         return ServerThread && SpawnAroundPlayers;
     }
 
+    // The engine's InsertNpc does nothing, and says nothing, when the place is farther than the insert
+    // range from the camera. A player who joined or loaded far from the host had no body there:
+    // monsters, guides and companions did not see that player.
+    void SpawnInsertAnywhere(oCNpc* npc, const zVEC3& pos) {
+        auto spawn = ogame->spawnman;
+        zVEC3 cam = spawn->camPos;
+        spawn->camPos = pos;
+        spawn->InsertNpc(npc, pos);
+        spawn->camPos = cam;
+    }
+
     static std::vector<zVEC3> SpawnRemotePlayerPositions() {
         std::vector<zVEC3> out;
         for (auto& pair : SyncNpcs) {

@@ -11,6 +11,9 @@ namespace GOTHIC_ENGINE {
 
     void StorySyncOnPlayerJoined();   // StorySync.cpp: makes the host send its whole story state
 
+    void NpcShareWriteSave(int slot);  // NpcShare.cpp: who the guides and companions belong to
+    void NpcShareReadSave(int slot);
+
     static bool SaveConfigRead = false;
     static bool SaveShared = true;
     static bool SaveRemoteRequest = false;   // the current save/load was asked for by the host
@@ -34,6 +37,7 @@ namespace GOTHIC_ENGINE {
     CInvoke<void(__thiscall*)(oCGame*, int, int)> Ivk_oCGame_WriteSavegame(0x006C5250, &oCGame_WriteSavegame);
     void __fastcall oCGame_WriteSavegame(oCGame* _this, void* vtable, int slot, int globals) {
         Ivk_oCGame_WriteSavegame(_this, slot, globals);
+        NpcShareWriteSave(slot);
 
         if (!SaveConfigRead) {
             SaveReadConfig();
@@ -67,6 +71,7 @@ namespace GOTHIC_ENGINE {
             WorldTestLog(json({ { "event", "coop_load_sent" }, { "slot", slot } }));
         }
 
+        NpcShareReadSave(slot);
         Ivk_oCGame_LoadSavegame(_this, slot, globals);
 
         if (hostLoad) {
@@ -83,6 +88,59 @@ namespace GOTHIC_ENGINE {
         }
     }
 #endif
+
+    // Client: what the host asked for and is not done yet, -1 = nothing. A game saved in the middle of
+    // a dialog keeps the dialog camera: after loading it the camera stays near the origin of the map
+    // and the engine takes everybody out of the world who is 50 m from there. The game itself never
+    // saves during a dialog, so we wait for its end; a load does not wait, it ends the dialog.
+    static int SavePendingSlot = -1;
+    static int SavePendingLoad = -1;
+    static long long SaveTalkedMs = 0;
+    static long long SaveLoadAskedMs = 0;
+
+    void SaveShareLoop() {
+        if ((SavePendingSlot < 0 && SavePendingLoad < 0) || !ClientThread || !ogame || !player || IsLoadingLevel) {
+            return;
+        }
+        // somebody who insists on talking opens the dialog again and again: at most 10 s for a load
+        bool late = SavePendingLoad >= 0 && CurrentMs - SaveLoadAskedMs > 10000;
+        if (IsPlayerTalkingWithAnybody() && !late) {
+            SaveTalkedMs = CurrentMs;
+            auto& infoMan = oCInformationManager::GetInformationManager();
+            if (SavePendingLoad >= 0 && !infoMan.HasFinished()) {
+                infoMan.Exit();
+            }
+            return;
+        }
+        // the scripts tidy up after a dialog
+        if (!late && CurrentMs - SaveTalkedMs < (SavePendingLoad >= 0 ? 300 : 1500)) {
+            return;
+        }
+        if (SavePendingSlot >= 0) {
+            int slot = SavePendingSlot;
+            SavePendingSlot = -1;
+            player->aiscriptvars[GetAivIndex("AIV_INVINCIBLE", 4)] = FALSE;    // the mark of a hero who talks
+            SaveRemoteRequest = true;
+            ogame->WriteSavegame(slot, TRUE);
+            SaveRemoteRequest = false;
+            ChatLog(string::Combine("The host saved: saved in slot %i too.", slot));
+            WorldTestLog(json({ { "event", "coop_save_done" }, { "slot", slot } }));
+        }
+        if (SavePendingLoad >= 0) {
+            int slot = SavePendingLoad;
+            SavePendingLoad = -1;
+            if (!SaveSlotExists(slot)) {
+                ChatLog(string::Combine("The host loaded slot %i, but there is no save in that slot here.", slot));
+                WorldTestLog(json({ { "event", "coop_load_missing" }, { "slot", slot } }));
+                return;
+            }
+            WorldTestLog(json({ { "event", "coop_load_start" }, { "slot", slot } }));
+            SaveRemoteRequest = true;
+            ogame->LoadSavegame(slot, TRUE);
+            SaveRemoteRequest = false;
+            WorldTestLog(json({ { "event", "coop_load_done" }, { "slot", slot }, { "me", json::array({ (int)player->GetPositionWorld()[0], (int)player->GetPositionWorld()[1], (int)player->GetPositionWorld()[2] }) } }));
+        }
+    }
 
     // Called on the main thread from ProcessCoopPacket for COOP_SAVE, COOP_LOAD and STORY_RESYNC.
     void SaveShareApply(json& e) {
@@ -102,23 +160,16 @@ namespace GOTHIC_ENGINE {
         }
         int slot = e.value("slot", -1);
         if (type == COOP_SAVE) {
-            SaveRemoteRequest = true;
-            ogame->WriteSavegame(slot, TRUE);
-            SaveRemoteRequest = false;
-            ChatLog(string::Combine("The host saved: saved in slot %i too.", slot));
-            WorldTestLog(json({ { "event", "coop_save_done" }, { "slot", slot } }));
+            SavePendingSlot = slot;
+            if (IsPlayerTalkingWithAnybody()) {
+                ChatLog(string::Combine("The host saved: slot %i is saved here after your dialog.", slot));
+                WorldTestLog(json({ { "event", "coop_save_waits" }, { "slot", slot } }));
+            }
         }
         else if (type == COOP_LOAD) {
-            if (!SaveSlotExists(slot)) {
-                ChatLog(string::Combine("The host loaded slot %i, but there is no save in that slot here.", slot));
-                WorldTestLog(json({ { "event", "coop_load_missing" }, { "slot", slot } }));
-                return;
-            }
-            WorldTestLog(json({ { "event", "coop_load_start" }, { "slot", slot } }));
-            SaveRemoteRequest = true;
-            ogame->LoadSavegame(slot, TRUE);
-            SaveRemoteRequest = false;
-            WorldTestLog(json({ { "event", "coop_load_done" }, { "slot", slot }, { "me", json::array({ (int)player->GetPositionWorld()[0], (int)player->GetPositionWorld()[1], (int)player->GetPositionWorld()[2] }) } }));
+            SavePendingLoad = slot;
+            SaveLoadAskedMs = GetCurrentMs();
         }
+        SaveShareLoop();
     }
 }

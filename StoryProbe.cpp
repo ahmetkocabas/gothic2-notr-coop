@@ -563,7 +563,7 @@ namespace GOTHIC_ENGINE {
                     bool behind = p[3].get<int>() != 0;
                     auto npc = ProbeFindNpc(name);
                     j["done"] = npc != NULL;
-                    if (npc) {
+                    if (npc && !IsPlayerTalkingWithAnybody()) {    // so a second try does no harm
                         auto p = npc->GetPositionWorld();
                         player->SetCollDet(FALSE);
                         auto side = player->GetPositionWorld() - p;

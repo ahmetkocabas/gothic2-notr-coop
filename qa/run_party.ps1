@@ -1,7 +1,7 @@
 # Playing apart and falling (saved game). Host clock: 38 s the host kills a sheep while the friend is
 # about 55 m away (same XP for both, and the friend must find the body when it comes at 50 s);
 # 62 s both return to the start point, 64 s the friend dies (or did so in the fall before), 72 s the
-# host helps it up; about 86 s the friend is alone 75 m from the host
+# host helps it up; meanwhile the fallen friend gets 3000 XP: a level-up must not bring it half to life; about 86 s the friend is alone 75 m from the host
 # and kills goblins there: they must die on the host too. qa\analyze_party.py reads both logs.
 param([Parameter(Mandatory = $true)][string]$Root, [int]$SaveSlot = 2, [int]$CoopSlot = 6, [int]$Seconds = 118,
       [string]$Dll = (Join-Path $PSScriptRoot "..\Bin\GothicCoop.dll"))
@@ -34,7 +34,7 @@ foreach ($n in 1, 2) {
 $sheep = "SHEEP-NW_XARDAS_TOWER_04-1"
 # host clock; the friend's world starts about 12 s later
 Write-Config "$Root\G2A-1" "server" "Host" 3000 @(@(30000, 30689, 4650, -19900, 0, 1), @(67000, 30012, 5246, -15710, 0, 1)) @(@(38000, "slay", "SHEEP", 0), @(72000, "revive", "", 0))
-Write-Config "$Root\G2A-2" "client" "Friend" 8000 @(@(17000, 31252, 4390, -14500, 1, 1), @(38000, 30600, 4650, -19850, 0, 1), @(50000, 29912, 5246, -15710, 0, 1), @(74000, 24922, 3368, -21047, 0, 1)) @(@(52000, "die", "", 0), @(77000, "slay", "YGOBBO_GREEN", 0), @(79000, "slay", "YGOBBO_GREEN", 0))
+Write-Config "$Root\G2A-2" "client" "Friend" 8000 @(@(17000, 31252, 4390, -14500, 1, 1), @(38000, 30600, 4650, -19850, 0, 1), @(50000, 29912, 5246, -15710, 0, 1), @(74000, 24922, 3368, -21047, 0, 1)) @(@(52000, "die", "", 0), @(55000, "xp", "", 3000), @(77000, "slay", "YGOBBO_GREEN", 0), @(79000, "slay", "YGOBBO_GREEN", 0), @(86000, "strong", "", 0))
 foreach ($n in 1, 2) {
     $f = "$Root\G2A-$n\System\GothicCoopConfig.json"
     $c = Get-Content $f -Raw | ConvertFrom-Json

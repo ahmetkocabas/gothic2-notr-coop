@@ -96,6 +96,7 @@ namespace GOTHIC_ENGINE {
 
         CurrentMs = GetCurrentMs();
         AutoTestMark(NULL);
+        HeroDownLoop();    // before the packets: one of them may help us up
         GameChat->Render();
         GameStatsLoop();
         AutoTestMark("ChatAndStats");
@@ -109,6 +110,7 @@ namespace GOTHIC_ENGINE {
         WorldShareLoop();
         TimeShareLoop();
         LevelShareLoop();
+        SaveShareLoop();
         NpcShareLoop();
         AutoTestMark("StoryAndDialogs");
         DamageProcessorLoop();
@@ -293,6 +295,7 @@ namespace GOTHIC_ENGINE {
         TimeShareReset();
         LevelShareReset();
         NpcShareReset();
+        HeroDownReset();
         if (ServerThread || ClientThread) {
             Myself = new LocalNpc(player, MyselfId);
         }

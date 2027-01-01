@@ -99,4 +99,6 @@ from the host, and how the two `GothicCoopStory.json` files differ. Findings: [S
   put people back who were there before: wait before poking them.
 - `qa\run_guide.ps1 -Root <root>`: a guide waits for the player it guides, stays with that player
   after a fall, fights what it sees and goes on. `-Dll <older build>` shows the checks failing.
+- `qa\run_guide_save.ps1 -Root <root> [-Talk] [-OnlyB]`: the same guide over a shared save and load, and
+  after both games were started again from that save. `-Talk`: the friend is in a dialog meanwhile.
 - State lines also carry `fps` and `sendQueue`.
